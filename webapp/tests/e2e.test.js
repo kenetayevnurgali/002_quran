@@ -202,4 +202,9 @@ test("hint in a from-memory step shows the text for 2 seconds only", async () =>
   assert.ok(!win.document.querySelector(".hidden-text") && win.document.querySelector(".arabic"));
   await new Promise((r) => setTimeout(r, 2100));
   assert.ok(win.document.querySelector(".hidden-text"), "text hidden again");
+  assert.match($("peek").textContent, /осталось 2/);
+  for (let k = 0; k < 2; k++) { await click("peek"); await new Promise((r) => setTimeout(r, 2050)); }
+  assert.ok($("peek").disabled, "only 3 hints per repetition");
+  await click("count");
+  assert.match($("peek").textContent, /осталось 3/);
 });
