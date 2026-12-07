@@ -1,16 +1,51 @@
 """Settings read from environment variables (set them in the hosting dashboard)."""
 import os
 from dataclasses import dataclass, field
+from urllib.parse import quote, unquote
 
 
-def _database_url() -> str:
-    url = os.getenv("DATABASE_URL", "sqlite+aiosqlite:///./dev.db")
-    # Supabase / Render give "postgres://" or "postgresql://"; SQLAlchemy async needs the asyncpg driver.
+def normalize_database_url(url: str) -> str:
+    """Make a pasted Postgres URL safe for SQLAlchemy + asyncpg.
+
+    - postgres:// or postgresql:// -> postgresql+asyncpg://
+    - stray spaces / quotes removed
+    - "[password]" brackets left from the Supabase template removed
+    - special characters in the password (@ # / ? : %) percent-encoded
+    The username is kept exactly as given (Supabase pooler needs "postgres.<project-ref>").
+    """
+    url = url.strip().strip('"').strip("'")
     if url.startswith("postgres://"):
         url = "postgresql://" + url[len("postgres://"):]
     if url.startswith("postgresql://"):
         url = "postgresql+asyncpg://" + url[len("postgresql://"):]
-    return url
+    if not url.startswith("postgresql+asyncpg://"):
+        return url
+    scheme, rest = url.split("://", 1)
+    if "@" not in rest:
+        return url
+    # The host part never contains "@", so the last "@" separates credentials from host.
+    creds, host = rest.rsplit("@", 1)
+    if ":" not in creds:
+        return url
+    user, password = creds.split(":", 1)
+    if password.startswith("[") and password.endswith("]"):
+        password = password[1:-1]
+    password = quote(unquote(password), safe="")
+    return f"{scheme}://{user}:{password}@{host}"
+
+
+def masked_database_url(url: str) -> str:
+    """The URL without the password, safe to print in logs."""
+    if "://" not in url or "@" not in url:
+        return url
+    scheme, rest = url.split("://", 1)
+    creds, host = rest.rsplit("@", 1)
+    user = creds.split(":", 1)[0]
+    return f"{scheme}://{user}:***@{host}"
+
+
+def _database_url() -> str:
+    return normalize_database_url(os.getenv("DATABASE_URL", "sqlite+aiosqlite:///./dev.db"))
 
 
 @dataclass(frozen=True)

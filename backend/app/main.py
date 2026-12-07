@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .bot import HttpTelegramClient, TelegramClient, handle_update, pick_language
-from .config import Settings, get_settings
+from .config import Settings, get_settings, masked_database_url
 from .db import Database
 from .models import LANGUAGES, RECITERS, CheckIn, PageProgress, ReviewLog, User
 from .reminders import TEXTS as REMINDER_TEXTS, reminder_text
@@ -112,7 +112,16 @@ def create_app(settings: Settings | None = None, telegram: TelegramClient | None
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        await db.create_tables()
+        log.info("Database: %s", masked_database_url(settings.database_url))
+        try:
+            await db.create_tables()
+        except Exception as e:
+            log.error(
+                "Could not connect to the database (%s). Check DATABASE_URL in Render: "
+                "Supabase -> Connect -> Session pooler; user must look like postgres.<project-ref>, "
+                "and the password must be the database password.", type(e).__name__,
+            )
+            raise
         if settings.bot_token and settings.public_url and settings.webhook_secret and hasattr(tg, "setup"):
             try:
                 await tg.setup(settings.public_url, settings.webhook_secret, settings.webapp_url)

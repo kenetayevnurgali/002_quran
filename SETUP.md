@@ -52,3 +52,11 @@
 Должно появиться приветствие и настройки (язык, чтец, стартовая страница).
 
 Бесплатный сервер на Render засыпает без активности: первый ответ после паузы может идти до минуты.
+
+## Если Render пишет «password authentication failed for user postgres»
+
+1. В Supabase: Project Settings → Database → Reset database password. Придумайте пароль из букв и цифр.
+2. Supabase → Connect → **Session pooler** → скопируйте строку. Имя пользователя в ней должно быть вида `postgres.<буквы проекта>`, а адрес `...pooler.supabase.com:5432`.
+3. Вставьте новый пароль вместо `[YOUR-PASSWORD]` (квадратные скобки можно оставить или убрать, сервер их уберёт сам).
+4. Render → Environment → `DATABASE_URL` → вставьте строку → Save → Manual Deploy.
+В логе Render при старте видно строку `Database: postgresql+asyncpg://<пользователь>:***@<адрес>`, по ней можно проверить пользователя и адрес.
