@@ -22,6 +22,9 @@
     const out = [];
     for (const v of verses) {
       const parts = Q.splitVerse(v);
+      // The last part ends with the ayah-end sign and number, so readers see where the ayah ends.
+      const endWord = v.words.find((w) => w.end);
+      if (endWord) parts[parts.length - 1] = parts[parts.length - 1].concat([endWord]);
       parts.forEach((words, i) => out.push({ key: v.key, part: parts.length > 1 ? i + 1 : 0, parts: parts.length, words }));
     }
     return out;

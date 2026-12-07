@@ -34,12 +34,17 @@
     const words = v.words.map((w) => {
       const end = w.char_type_name === "end";
       let text;
-      if (!end && useLocal) text = local[k++];
+      if (end) text = arabicDigits(v.verse_number); // the mushaf font draws these digits as the ayah-end sign
+      else if (useLocal) text = local[k++];
       else if (w.text_qpc_hafs) text = w.text_qpc_hafs;
       else { text = w.text_uthmani; if (!end) plain = true; }
       return { text, line: w.line_number, end };
     });
     return { key: v.verse_key, number: v.verse_number, plain, words };
+  }
+
+  function arabicDigits(n) {
+    return String(n).replace(/[0-9]/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
   }
 
   // Bundled KFGQPC text (browser only); null when unavailable.
@@ -98,7 +103,7 @@
   }
 
   async function fetchPage(page, fetchImpl, storage, localText) {
-    const cacheKey = `quran:page:${page}:v3`;
+    const cacheKey = `quran:page:${page}:v4`;
     const cached = storage && storage.getItem(cacheKey);
     if (cached) return JSON.parse(cached);
     const url = `${API}/verses/by_page/${page}?words=true&word_fields=text_uthmani,text_qpc_hafs,line_number&per_page=50`;

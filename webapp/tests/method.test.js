@@ -40,3 +40,10 @@ test("long ayah becomes several units of the same verse", () => {
   assert.ok(us.every((u) => u.key === "2:282" && u.parts === us.length));
   assert.deepStrictEqual(us.map((u) => u.part), us.map((_, i) => i + 1));
 });
+
+test("each ayah's text ends with its end-of-ayah sign, also inside a chain", () => {
+  const steps = M.buildSteps(page, 5);
+  const chain = steps.find((s) => s.scope === "chain");
+  assert.strictEqual(steps[0].unit.text, "w1_0 1");
+  assert.strictEqual(chain.text, "w1_0 1 w2_0 w2_1 2");
+});
