@@ -23,13 +23,31 @@
   const clampPage = (p) => Math.min(SURAH.lastPage, Math.max(SURAH.firstPage, p || SURAH.firstPage));
 
   async function api(method, path, body) {
-    const res = await fetch(window.APP_CONFIG.API_URL + path, {
-      method,
-      headers: { "Authorization": "tma " + tg.initData, "Content-Type": "application/json" },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    if (!res.ok) throw new Error(res.status + " " + (await res.text()));
+    let res;
+    try {
+      res = await fetch(window.APP_CONFIG.API_URL + path, {
+        method,
+        headers: { "Authorization": "tma " + tg.initData, "Content-Type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    } catch (e) {
+      throw new Error("network: " + window.APP_CONFIG.API_URL + " (" + e.message + ")");
+    }
+    if (!res.ok) throw new Error(method + " " + path + " → " + res.status + " " + (await res.text()).slice(0, 200));
     return res.json();
+  }
+
+  // The free server sleeps when idle and needs up to a minute to wake up, so the first call is retried.
+  async function apiWithWake(method, path, body) {
+    let lastError;
+    for (let i = 0; i < 4; i++) {
+      try { return await api(method, path, body); } catch (e) {
+        lastError = e;
+        if (!String(e.message).startsWith("network")) throw e;
+        await new Promise((r) => setTimeout(r, 5000));
+      }
+    }
+    throw lastError;
   }
 
   // ---------- Home and settings ----------
@@ -552,7 +570,7 @@
     lang = (tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code || "").startsWith("kk") ? "kk" : "ru";
     root.innerHTML = `<p class="muted">${esc(t("loading"))}</p>`;
     try {
-      profile = await api("POST", "/api/auth");
+      profile = await apiWithWake("POST", "/api/auth");
       lang = profile.language;
       const tz = -new Date().getTimezoneOffset();
       if (tz !== profile.tz_offset_minutes) profile = await api("PATCH", "/api/me", { tz_offset_minutes: tz });
@@ -561,7 +579,10 @@
       if (!profile.start_page) renderOnboarding();
       else renderHome();
     } catch (e) {
-      root.innerHTML = `<p class="muted">${esc(t("error"))}</p>`;
+      root.innerHTML = `<p class="muted">${esc(t("error"))}</p>
+        <p class="muted small">${esc(String(e.message || e))}</p>
+        <button id="retry">${esc(t("retry"))}</button>`;
+      document.getElementById("retry").onclick = start;
     }
   }
 

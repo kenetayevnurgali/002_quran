@@ -50,7 +50,7 @@ def _database_url() -> str:
 
 @dataclass(frozen=True)
 class Settings:
-    bot_token: str = field(default_factory=lambda: os.getenv("BOT_TOKEN", ""))
+    bot_token: str = field(default_factory=lambda: os.getenv("BOT_TOKEN", "").strip())
     # Secret Telegram sends with each webhook call, so nobody else can call our webhook.
     webhook_secret: str = field(default_factory=lambda: os.getenv("WEBHOOK_SECRET", ""))
     # Public HTTPS address of the Mini App (Vercel).

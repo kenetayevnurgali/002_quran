@@ -48,3 +48,4 @@ button.secondary { background: transparent; color: var(--button); border: 1px so
 label.check { display: flex; align-items: center; gap: 8px; color: var(--text); }
 label.check input { width: auto; margin: 0; }
 .actions button + button { margin-top: 8px; }
+p.small { font-size: 12px; word-break: break-all; }

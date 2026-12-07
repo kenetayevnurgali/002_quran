@@ -136,7 +136,7 @@ def create_app(settings: Settings | None = None, telegram: TelegramClient | None
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(settings.cors_origins),
-        allow_methods=["GET", "POST", "PATCH"],
+        allow_methods=["GET", "POST", "PATCH", "PUT"],
         allow_headers=["Authorization", "Content-Type"],
     )
 
@@ -151,6 +151,7 @@ def create_app(settings: Settings | None = None, telegram: TelegramClient | None
         try:
             return validate_init_data(authorization[4:], settings.bot_token, settings.auth_max_age)
         except InitDataError as exc:
+            log.warning("Mini App login rejected: %s", exc)
             raise HTTPException(401, str(exc)) from exc
 
     async def current_user(
