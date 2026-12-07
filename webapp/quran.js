@@ -21,13 +21,36 @@
     return `${AUDIO}/${r.folder}/${pad3(s)}${pad3(a)}.mp3`;
   }
 
-  // API verse -> { key, number, words: [{text, line, end}] }
-  function normalizeVerse(v) {
-    return {
-      key: v.verse_key,
-      number: v.verse_number,
-      words: v.words.map((w) => ({ text: w.qpc_uthmani_hafs || w.text_uthmani, line: w.line_number, end: w.char_type_name === "end" })),
-    };
+  // API verse -> { key, number, plain, words: [{text, line, end}] }
+  // The text must match the KFGQPC Hafs font (other Unicode spellings show dotted circles), so the words come from:
+  // 1) the bundled KFGQPC Hafs v22 text (data/baqarah-hafs-v22.json), when its word count matches the API;
+  // 2) the API's text_qpc_hafs; 3) text_uthmani as a last resort, marked plain (shown with a generic Arabic font).
+  function normalizeVerse(v, localText) {
+    const apiWords = v.words.filter((w) => w.char_type_name !== "end");
+    const local = localText && localText[v.verse_key] ? localText[v.verse_key].split(/\s+/).filter(Boolean) : null;
+    const useLocal = local && local.length === apiWords.length;
+    let plain = false;
+    let k = 0;
+    const words = v.words.map((w) => {
+      const end = w.char_type_name === "end";
+      let text;
+      if (!end && useLocal) text = local[k++];
+      else if (w.text_qpc_hafs) text = w.text_qpc_hafs;
+      else { text = w.text_uthmani; if (!end) plain = true; }
+      return { text, line: w.line_number, end };
+    });
+    return { key: v.verse_key, number: v.verse_number, plain, words };
+  }
+
+  // Bundled KFGQPC text (browser only); null when unavailable.
+  let localTextPromise = null;
+  function loadLocalText(fetchImpl) {
+    if (!localTextPromise) {
+      localTextPromise = (fetchImpl || fetch)("data/baqarah-hafs-v22.json")
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null);
+    }
+    return localTextPromise;
   }
 
   // Groups a page's words into mushaf lines: [{ line, items: [{verseKey, text, end}] }]
@@ -74,15 +97,16 @@
     return words.map((w) => w.text).join(" ");
   }
 
-  async function fetchPage(page, fetchImpl, storage) {
-    const cacheKey = `quran:page:${page}:v2`;
+  async function fetchPage(page, fetchImpl, storage, localText) {
+    const cacheKey = `quran:page:${page}:v3`;
     const cached = storage && storage.getItem(cacheKey);
     if (cached) return JSON.parse(cached);
-    const url = `${API}/verses/by_page/${page}?words=true&word_fields=text_uthmani,qpc_uthmani_hafs,line_number&per_page=50`;
+    const url = `${API}/verses/by_page/${page}?words=true&word_fields=text_uthmani,text_qpc_hafs,line_number&per_page=50`;
     const res = await (fetchImpl || fetch)(url);
     if (!res.ok) throw new Error("quran api " + res.status);
     const data = await res.json();
-    const verses = data.verses.map(normalizeVerse);
+    if (localText === undefined && typeof window !== "undefined") localText = await loadLocalText(fetchImpl);
+    const verses = data.verses.map((v) => normalizeVerse(v, localText));
     if (storage) {
       try { storage.setItem(cacheKey, JSON.stringify(verses)); } catch (e) { /* storage full: skip cache */ }
     }

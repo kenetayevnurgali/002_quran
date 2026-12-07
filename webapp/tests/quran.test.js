@@ -65,3 +65,18 @@ test("fetchPage normalizes and caches", async () => {
   assert.deepStrictEqual(a, b);
   assert.strictEqual(a[0].words[1].end, true);
 });
+
+test("mushaf-font text: bundled KFGQPC text wins, then text_qpc_hafs, else plain", () => {
+  const Q = require("../quran.js");
+  const api = { verse_key: "2:58", verse_number: 58, words: [
+    { text_uthmani: "وَإِذْ", text_qpc_hafs: "وَإِذۡ", line_number: 1, char_type_name: "word" },
+    { text_uthmani: "قُلْنَا", line_number: 1, char_type_name: "word" },
+    { text_uthmani: "٥٨", text_qpc_hafs: "٥٨", line_number: 1, char_type_name: "end" },
+  ] };
+  const local = Q.normalizeVerse(api, { "2:58": "وَإِذۡ قُلۡنَا" });
+  assert.deepStrictEqual(local.words.map((w) => w.text), ["وَإِذۡ", "قُلۡنَا", "٥٨"]);
+  assert.strictEqual(local.plain, false);
+  const mismatch = Q.normalizeVerse(api, { "2:58": "one two three" });
+  assert.deepStrictEqual(mismatch.words.map((w) => w.text), ["وَإِذۡ", "قُلْنَا", "٥٨"]);
+  assert.strictEqual(mismatch.plain, true);
+});

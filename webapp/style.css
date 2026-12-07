@@ -1,7 +1,7 @@
 /* Madinah mushaf script (KFGQPC Uthmanic Script HAFS, King Fahd Quran Printing Complex). */
 @font-face {
   font-family: "Uthmanic Hafs";
-  src: local("KFGQPC Uthmanic Script HAFS"), url("fonts/UthmanicHafs.woff2") format("woff2");
+  src: url("fonts/UthmanicHafs-v22.woff2") format("woff2");
   font-display: swap;
 }
 :root {
@@ -70,3 +70,4 @@ button.back { width: auto; background: transparent; color: var(--button); paddin
 .ayahs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .ayahbtn { width: auto; min-width: 44px; min-height: 40px; padding: 6px 10px; background: transparent; color: var(--button); border: 1px solid var(--button); }
 .ayahbtn.on { background: var(--button); color: var(--button-text); }
+.plain .arabic, .plain .mushaf { font-family: "Amiri Quran", serif; }

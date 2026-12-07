@@ -224,6 +224,13 @@
     }
   }
 
+  // Loads a page's verses; text that does not match the mushaf font is shown with a generic Arabic font.
+  async function loadVerses(page) {
+    const verses = await Q.fetchPage(page, null, window.localStorage);
+    root.classList.toggle("plain", verses.some((v) => v.plain));
+    return verses;
+  }
+
   // ---------- Reading screen ----------
   async function openPage(page) {
     stopAudio();
@@ -231,7 +238,7 @@
     tg.BackButton && tg.BackButton.show();
     root.innerHTML = `<p class="muted">${esc(t("loading"))}</p>`;
     try {
-      view.verses = await Q.fetchPage(page, null, window.localStorage);
+      view.verses = await loadVerses(page);
       renderPage();
     } catch (e) {
       root.innerHTML = `${backBar()}<p class="muted">${esc(t("textError"))}</p>`;
@@ -413,7 +420,7 @@
     tg.BackButton && tg.BackButton.show();
     root.innerHTML = `<p class="muted">${esc(t("loading"))}</p>`;
     try {
-      const verses = await Q.fetchPage(page, null, window.localStorage);
+      const verses = await loadVerses(page);
       const steps = window.Method.buildSteps(verses, profile.repeats || 5);
       const st = pageState(page);
       const index = Math.min(st ? st.step : 0, steps.length - 1);
@@ -636,7 +643,7 @@
     tg.BackButton && tg.BackButton.show();
     root.innerHTML = `<p class="muted">${esc(t("loading"))}</p>`;
     try {
-      const verses = await Q.fetchPage(page, null, window.localStorage);
+      const verses = await loadVerses(page);
       review = { page, kind, verses, count: 0, peek: false };
       renderReview();
     } catch (e) {
