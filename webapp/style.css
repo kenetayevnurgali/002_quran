@@ -77,3 +77,9 @@ button.back { width: auto; background: transparent; color: var(--button); paddin
 .tbl { width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 8px; }
 .tbl th, .tbl td { text-align: left; padding: 4px 6px; border-bottom: 1px solid rgba(127,127,127,.25); }
 .tbl th { color: var(--hint); font-weight: 600; }
+.surahlist { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.surahrow { display: flex; justify-content: space-between; align-items: center; gap: 8px; text-align: left; background: transparent; color: var(--text); border: 1px solid rgba(127,127,127,.35); margin-bottom: 6px; }
+.surahrow .muted { font-size: 13px; }
+.surahrow.learned { border-color: #2e7d5b; box-shadow: inset 4px 0 0 #2e7d5b; }
+.surahrow.learning { border-color: #d9a520; box-shadow: inset 4px 0 0 #d9a520; }
+.surahrow.picked { outline: 2px solid var(--button); }

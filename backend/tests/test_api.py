@@ -242,3 +242,21 @@ async def test_admin_students_only_for_admin_ids(ctx):
     assert student["known_pages"] == [2, 3]
     assert student["learning"] == [{"page": 4, "step": 7}]
     assert student["checkins"][0]["yesterday"] == "1-5"
+
+
+async def test_short_surahs_are_units_1000_plus_number(ctx):
+    client, _ = ctx
+    h = auth()
+    await client.post("/api/auth", headers=h)
+    assert (await client.put("/api/progress/1114", json={"step": 3}, headers=h)).status_code == 200
+    await client.put("/api/progress/1112", json={"step": 0, "status": "learned", "known_before": True}, headers=h)
+    assert (await client.put("/api/progress/1115", json={"step": 0}, headers=h)).status_code == 422
+    assert (await client.put("/api/progress/700", json={"step": 0}, headers=h)).status_code == 422
+    # correcting al-Baqarah pages does not remove surahs marked as known
+    await client.post("/api/onboarding", json={"known_pages": [2, 3], "start_page": 4}, headers=h)
+    pages = {p["page"] for p in (await client.get("/api/progress", headers=h)).json()}
+    assert pages == {2, 3, 1112, 1114}
+    # a known surah takes part in the review plan like a page
+    await client.patch("/api/me", json={"old_pages_per_day": 10}, headers=h)
+    plan = (await client.get("/api/today", headers=h)).json()
+    assert 1112 in [i["page"] for i in plan["old"]] or 1112 in [i["page"] for i in plan["fresh"]]

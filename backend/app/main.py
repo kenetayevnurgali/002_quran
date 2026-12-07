@@ -82,6 +82,11 @@ def to_state(p: PageProgress) -> PageState:
     return PageState(page=p.page, status=p.status, step=p.step, known_before=p.known_before)
 
 
+def valid_unit(unit: int) -> bool:
+    """A progress unit is a mushaf page (1–604) or a whole surah stored as 1000 + its number."""
+    return 1 <= unit <= 604 or 1001 <= unit <= 1114
+
+
 def to_profile(user: User, admin_ids: tuple[int, ...] = ()) -> Profile:
     return Profile(
         id=user.id,
@@ -233,7 +238,7 @@ def create_app(settings: Settings | None = None, telegram: TelegramClient | None
         user: Annotated[User, Depends(current_user)],
         s: Annotated[AsyncSession, Depends(session)],
     ):
-        if not 1 <= page <= 604:
+        if not valid_unit(page):
             raise HTTPException(422, "page out of range")
         now = datetime.now(timezone.utc)
         row = await s.get(PageProgress, (user.id, page))
@@ -316,7 +321,7 @@ def create_app(settings: Settings | None = None, telegram: TelegramClient | None
             raise HTTPException(422, "page out of range")
         old = await s.scalars(select(PageProgress).where(PageProgress.user_id == user.id, PageProgress.known_before.is_(True)))
         for row in old:
-            if row.page not in known:
+            if row.page <= 604 and row.page not in known:  # surahs marked separately are kept
                 await s.delete(row)
         for page in sorted(known):
             row = await s.get(PageProgress, (user.id, page))

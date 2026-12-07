@@ -40,12 +40,27 @@
   // listen ×N. Then the chain with all previous ayahs of the page: read together ×N, recite together ×N,
   // listen to them together ×N. Only then the next ayah. When a half is done: read the half ×N and
   // listen to it ×N. After both halves: the whole page, read ×N and listen ×N.
-  function buildSteps(verses, count = 5) {
+  // Splits a surah by mushaf page (the part of the surah on each page).
+  function byPage(verses) {
+    const groups = [];
+    for (const v of verses) {
+      const last = groups[groups.length - 1];
+      if (last && last[0].page === v.page) last.push(v);
+      else groups.push([v]);
+    }
+    return groups;
+  }
+
+  // opts.bySurah: the verses are a whole surah (short surahs). Then the groups are the surah's parts on
+  // each mushaf page (the chain grows from the first ayah of that page), and the last steps are the whole surah.
+  function buildSteps(verses, count = 5, opts = {}) {
     const steps = [];
-    const hs = halves(verses);
+    const bySurah = !!opts.bySurah;
+    const hs = bySurah ? byPage(verses) : halves(verses);
     let index = 0;
-    const learned = []; // units learned so far on this page: the chain always grows from the page's first ayah
+    let learned = []; // units learned so far on this page: the chain always grows from the page's first ayah
     hs.forEach((half, h) => {
+      if (bySurah) learned = [];
       const us = units(half);
       us.forEach((u) => {
         const unit = { key: u.key, part: u.part, parts: u.parts, text: Q.partText(u.words) };
@@ -75,13 +90,15 @@
       });
       if (hs.length > 1) {
         const keys = half.map((v) => v.key);
-        steps.push({ kind: "read", scope: "half", half: h + 1, keys, count });
-        steps.push({ kind: "listen", scope: "half", half: h + 1, keys, count });
+        const scope = bySurah ? "segment" : "half";
+        steps.push({ kind: "read", scope, half: h + 1, page: half[0].page, keys, count });
+        steps.push({ kind: "listen", scope, half: h + 1, page: half[0].page, keys, count });
       }
     });
     const allKeys = verses.map((v) => v.key);
-    steps.push({ kind: "read", scope: "page", keys: allKeys, count });
-    steps.push({ kind: "listen", scope: "page", keys: allKeys, count });
+    const scope = bySurah ? "surah" : "page";
+    steps.push({ kind: "read", scope, keys: allKeys, count });
+    steps.push({ kind: "listen", scope, keys: allKeys, count });
     return steps;
   }
 
@@ -90,7 +107,7 @@
     return steps.findIndex((s) => s.scope === "unit" && s.kind === "read" && s.unit.key === key);
   }
 
-  const api = { halves, units, buildSteps, firstStepOf };
+  const api = { halves, byPage, units, buildSteps, firstStepOf };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Method = api;
 })(typeof window !== "undefined" ? window : globalThis);

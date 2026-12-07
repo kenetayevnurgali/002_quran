@@ -65,6 +65,8 @@
       ${today && !today.review_done && (today.fresh.length + today.old.length) ? `<p class="hint">${esc(t("reviewFirstHint"))}</p>` : ""}
       ${lessonButton()}
       <button id="read" class="secondary">${esc(t("freeRead"))} · ${esc(t("surah", { name: SURAH.name[lang] }))}</button>
+      ${surahContinueButton()}
+      <button id="surahs" class="secondary">${esc(t("surahs"))}</button>
       <button id="mypages" class="secondary">${esc(t("myPages"))}</button>
       ${profile.is_admin ? `<button id="students" class="secondary">${esc(t("students"))}</button>` : ""}
       <section class="card">
@@ -105,6 +107,9 @@
     const lb = document.getElementById("lesson");
     if (lb) lb.onclick = () => openLesson(currentLessonPage());
     document.getElementById("mypages").onclick = () => renderPages();
+    document.getElementById("surahs").onclick = () => renderSurahs();
+    const sc = document.getElementById("surah_continue");
+    if (sc) sc.onclick = () => openLesson(parseInt(sc.dataset.unit, 10));
     const sb = document.getElementById("students");
     if (sb) sb.onclick = () => openStudents();
   }
@@ -178,12 +183,12 @@
   // "Page 9: step 12 of 48 · Расскажите аят 2:59 …" (the step text is rebuilt from the page's ayahs).
   async function positionText(item) {
     try {
-      const verses = await Q.fetchPage(item.page, null, window.localStorage);
-      const steps = window.Method.buildSteps(verses, 5);
+      const verses = await Q.fetchUnit(item.page, null, window.localStorage);
+      const steps = window.Method.buildSteps(verses, 5, { bySurah: Q.isSurahUnit(item.page) });
       const step = steps[Math.min(item.step, steps.length - 1)];
-      return t("stuPosition", { page: item.page, i: item.step + 1, n: steps.length }) + " · " + stepText(step);
+      return t("stuPosition", { page: unitTitle(item.page), i: item.step + 1, n: steps.length }) + " · " + stepText(step);
     } catch (e) {
-      return t("stuPosition", { page: item.page, i: item.step + 1, n: "?" });
+      return t("stuPosition", { page: unitTitle(item.page), i: item.step + 1, n: "?" });
     }
   }
 
@@ -213,13 +218,116 @@
         <h2>${esc(u.first_name || "—")}${u.username ? ` <span class="muted">@${esc(u.username)}</span>` : ""}</h2>
         <p class="hint">${esc(t("stuActive", { day: day(u.last_active_date || u.last_seen_at), since: day(u.created_at) }))}</p>
         <p><b>${esc(t("stuNow"))}</b> ${positions.length ? positions.map(esc).join("<br>") : esc(t("stuNone"))}</p>
-        <p><b>${esc(t("stuLearned"))}</b> ${esc(pageRanges(u.learned_pages))}</p>
-        <p><b>${esc(t("stuKnown"))}</b> ${esc(pageRanges(u.known_pages))}</p>
+        <p><b>${esc(t("stuLearned"))}</b> ${esc(pageRanges(u.learned_pages.filter((p) => !Q.isSurahUnit(p))))}</p>
+        <p><b>${esc(t("stuKnown"))}</b> ${esc(pageRanges(u.known_pages.filter((p) => !Q.isSurahUnit(p))))}</p>
+        <p><b>${esc(t("stuSurahs"))}</b> ${esc(u.learned_pages.concat(u.known_pages).filter(Q.isSurahUnit).sort((a, b) => a - b).map(unitShort).join(", ") || "—")}</p>
         <p><b>${esc(t("stuCheckins"))}</b></p>${checkins}
         <p><b>${esc(t("stuReviews"))}</b></p>${reviews}
       </section>`;
     }));
     root.innerHTML = `${backBar()}<h1>${esc(t("students"))} (${rows.length})</h1>${cards.join("")}`;
+  }
+
+  // ---------- Units: a mushaf page (al-Baqarah) or a whole short surah ----------
+  const surahName = (n) => Q.SURAHS[n].name[lang];
+  function unitTitle(id) {
+    if (!Q.isSurahUnit(id)) return t("page", { n: id });
+    const n = Q.surahOfUnit(id);
+    return t("surahTitle", { n, name: surahName(n) });
+  }
+  function unitShort(id) {
+    return Q.isSurahUnit(id) ? surahName(Q.surahOfUnit(id)) : String(id);
+  }
+  // Pages the free reading screen can move between: al-Baqarah, or the last pages (surahs 78–114).
+  function pageBounds(page) {
+    return page >= Q.SURAHS[78].firstPage ? [Q.SURAHS[78].firstPage, 604] : [SURAH.firstPage, SURAH.lastPage];
+  }
+
+  // ---------- Surahs: al-Baqarah and the short surahs 78–114, in the order the person chose ----------
+  const SHORT_SURAHS = Object.keys(Q.SURAHS).map(Number).filter((n) => Q.SURAHS[n].bySurah).sort((a, b) => a - b);
+  let surahOrder = localStorage.getItem("surahOrder") || "forward"; // "forward": 78 → 114, "backward": 114 → 78
+  const orderedSurahs = () => (surahOrder === "backward" ? SHORT_SURAHS.slice().reverse() : SHORT_SURAHS);
+
+  // The surah being learned now, or the next one not yet learned in the chosen order.
+  function nextSurahUnit() {
+    const learning = progress.find((p) => Q.isSurahUnit(p.page) && p.status === "learning");
+    if (learning) return learning.page;
+    const touched = progress.some((p) => Q.isSurahUnit(p.page));
+    if (!touched) return null; // nothing started yet: the person starts from the Surahs list
+    for (const n of orderedSurahs()) {
+      const st = pageState(Q.SURAH_UNIT + n);
+      if (!st || st.status !== "learned") return Q.SURAH_UNIT + n;
+    }
+    return null;
+  }
+
+  function surahContinueButton() {
+    const unit = nextSurahUnit();
+    if (!unit) return "";
+    const st = pageState(unit);
+    const label = st && st.status === "learning" ? t("continueSurah", { name: unitTitle(unit) }) : t("startSurah", { name: unitTitle(unit) });
+    return `<button id="surah_continue" class="secondary" data-unit="${unit}">${esc(label)}</button>`;
+  }
+
+  function renderSurahs(selected, note) {
+    stopAudio();
+    view.name = "surahs";
+    tg.BackButton && tg.BackButton.show();
+    const stateText = (st) => !st ? t("stNew") : st.status === "learned" ? (st.known_before ? t("stKnown") : t("stLearned")) : t("stLearningShort");
+    const rows = orderedSurahs().map((n) => {
+      const id = Q.SURAH_UNIT + n;
+      const st = pageState(id);
+      const cls = !st ? "" : st.status === "learned" ? "learned" : "learning";
+      return `<button class="surahrow ${cls} ${id === selected ? "picked" : ""}" data-unit="${id}">
+        <span>${n}. ${esc(surahName(n))}</span><span class="muted">${esc(t("ayahsCount", { n: Q.SURAHS[n].ayahs }))} · ${esc(stateText(st))}</span></button>`;
+    }).join("");
+    const st = selected ? pageState(selected) : null;
+    const actions = selected ? `
+      <section class="card" id="surah_card">
+        <h2>${esc(unitTitle(selected))}</h2>
+        <div class="actions">
+          <button id="su_learn">${esc(st && st.status === "learning" ? t("continueThis") : t("learnThis"))}</button>
+          ${!st || st.status !== "learned" ? `<button id="su_known" class="secondary">${esc(t("iKnowSurah"))}</button>` : ""}
+          ${st ? `<button id="su_reset" class="secondary">${esc(t("resetMark"))}</button>` : ""}
+          <button id="su_read" class="secondary">${esc(t("readThis"))}</button>
+        </div>
+      </section>` : "";
+    root.innerHTML = `${backBar()}
+      <h1>${esc(t("surahs"))}</h1>
+      <button id="su_baqarah" class="surahrow ${progress.some((p) => !Q.isSurahUnit(p.page)) ? "learning" : ""}">
+        <span>2. ${esc(SURAH.name[lang])}</span><span class="muted">${esc(t("byPages", { a: SURAH.firstPage, b: SURAH.lastPage }))}</span></button>
+      <label>${esc(t("surahOrder"))}
+        <select id="su_order">
+          <option value="forward" ${surahOrder === "forward" ? "selected" : ""}>${esc(t("orderForward"))}</option>
+          <option value="backward" ${surahOrder === "backward" ? "selected" : ""}>${esc(t("orderBackward"))}</option>
+        </select>
+      </label>
+      ${actions}
+      <div class="surahlist">${rows}</div>
+      <p class="muted" id="note">${note ? esc(note) : ""}</p>`;
+    document.getElementById("su_baqarah").onclick = () => renderPages();
+    document.getElementById("su_order").onchange = (e) => { surahOrder = e.target.value; localStorage.setItem("surahOrder", surahOrder); renderSurahs(selected); };
+    root.querySelectorAll(".surahrow[data-unit]").forEach((b) => { b.onclick = () => { renderSurahs(parseInt(b.dataset.unit, 10)); try { window.scrollTo(0, 0); } catch (e) { /* not in tests */ } }; });
+    if (!selected) return;
+    const fail = () => { document.getElementById("note").textContent = t("error"); };
+    document.getElementById("su_learn").onclick = () => openLesson(selected);
+    document.getElementById("su_read").onclick = () => openPage(Q.SURAHS[Q.surahOfUnit(selected)].firstPage);
+    const known = document.getElementById("su_known");
+    if (known) known.onclick = async () => {
+      try {
+        await api("PUT", "/api/progress/" + selected, { step: 0, status: "learned", known_before: true });
+        progress = await api("GET", "/api/progress");
+        renderSurahs(selected, t("saved"));
+      } catch (e) { fail(); }
+    };
+    const reset = document.getElementById("su_reset");
+    if (reset) reset.onclick = async () => {
+      try {
+        await api("DELETE", "/api/progress/" + selected);
+        progress = await api("GET", "/api/progress");
+        renderSurahs(selected, t("saved"));
+      } catch (e) { fail(); }
+    };
   }
 
   // ---------- My pages: fix mistakes, pick any page ----------
@@ -308,7 +416,7 @@
 
   // Loads a page's verses; text that does not match the mushaf font is shown with a generic Arabic font.
   async function loadVerses(page) {
-    const verses = await Q.fetchPage(page, null, window.localStorage);
+    const verses = await Q.fetchUnit(page, null, window.localStorage);
     root.classList.toggle("plain", verses.some((v) => v.plain));
     return verses;
   }
@@ -341,9 +449,9 @@
       .join("");
     root.innerHTML = `${backBar()}
       <div class="pager">
-        <button class="small" id="prev" ${view.page <= SURAH.firstPage ? "disabled" : ""}>${esc(t("prev"))}</button>
+        <button class="small" id="prev" ${view.page <= pageBounds(view.page)[0] ? "disabled" : ""}>${esc(t("prev"))}</button>
         <span>${esc(t("page", { n: view.page }))}</span>
-        <button class="small" id="next" ${view.page >= SURAH.lastPage ? "disabled" : ""}>${esc(t("next"))}</button>
+        <button class="small" id="next" ${view.page >= pageBounds(view.page)[1] ? "disabled" : ""}>${esc(t("next"))}</button>
       </div>
       <div class="mushaf" dir="rtl" lang="ar">${lines}</div>
       <div id="panel">${renderPanel()}</div>`;
@@ -438,7 +546,7 @@
   // ---------- Onboarding ----------
   // Last page of the "I already knew it" block (for prefilling the form).
   function knownUntil() {
-    const known = progress.filter((p) => p.known_before).map((p) => p.page);
+    const known = progress.filter((p) => p.known_before && !Q.isSurahUnit(p.page)).map((p) => p.page);
     return known.length ? Math.max(...known) : (profile.start_page ? profile.start_page - 1 : 1);
   }
 
@@ -503,7 +611,7 @@
     root.innerHTML = `<p class="muted">${esc(t("loading"))}</p>`;
     try {
       const verses = await loadVerses(page);
-      const steps = window.Method.buildSteps(verses, profile.repeats || 5);
+      const steps = window.Method.buildSteps(verses, profile.repeats || 5, { bySurah: Q.isSurahUnit(page) });
       const st = pageState(page);
       const index = Math.min(st ? st.step : 0, steps.length - 1);
       lesson = { page, verses, steps, index, count: 0, peek: false, listened: false };
@@ -517,6 +625,8 @@
     const n = step.count;
     if (step.scope === "page") return t(step.kind === "read" ? "st_read_page" : "st_listen_page", { n });
     if (step.scope === "half") return t(step.kind === "read" ? "st_read_half" : "st_listen_half", { h: step.half, n });
+    if (step.scope === "segment") return t(step.kind === "read" ? "st_read_segment" : "st_listen_segment", { p: step.page, n });
+    if (step.scope === "surah") return t(step.kind === "read" ? "st_read_surah" : "st_listen_surah", { n });
     if (step.scope === "chain") return t("st_chain_" + step.kind, { from: step.from.key, key: step.to.key, n });
     const u = step.unit;
     const v = { p: u.part, pp: u.parts, key: u.key, n };
@@ -525,7 +635,7 @@
   }
 
   function stepTextHtml(step) {
-    if (step.scope === "page" || step.scope === "half") {
+    if (["page", "half", "segment", "surah"].includes(step.scope)) {
       const keys = new Set(step.keys);
       const verses = lesson.verses.filter((v) => keys.has(v.key));
       const lines = Q.pageLines(verses)
@@ -559,7 +669,7 @@
     }
     const pct = Math.round((lesson.index / lesson.steps.length) * 100);
     root.innerHTML = `${backBar()}
-      <div class="pager"><span>${esc(t("page", { n: lesson.page }))}</span>
+      <div class="pager"><span>${esc(unitTitle(lesson.page))}</span>
         <span class="muted">${esc(t("stepOf", { i: lesson.index + 1, n: lesson.steps.length }))}</span></div>
       <div class="bar"><div style="width:${pct}%"></div></div>
       ${ayahPicker(step)}
@@ -588,7 +698,7 @@
     const current = step.scope === "unit" ? step.unit.key : step.scope === "chain" ? step.to.key : null;
     const chips = lesson.verses.map((v) =>
       `<button class="ayahbtn ${v.key === current ? "on" : ""}" data-key="${v.key}" aria-label="${esc(t("ayahN", { key: v.key }))}">${v.number}</button>`).join("");
-    return `<p class="hint">${esc(t("pickAyah"))}</p><div class="ayahs">${chips}</div>`;
+    return `<p class="hint">${esc(t(Q.isSurahUnit(lesson.page) ? "pickAyahSurah" : "pickAyah"))}</p><div class="ayahs">${chips}</div>`;
   }
 
   function goTo(index) {
@@ -621,7 +731,7 @@
     tg.HapticFeedback && tg.HapticFeedback.notificationOccurred("success");
     root.innerHTML = `${backBar()}
       <section class="card center">
-        <h2>${esc(t("pageLearned", { page: lesson.page }))}</h2>
+        <h2>${esc(Q.isSurahUnit(lesson.page) ? t("surahLearned", { name: unitTitle(lesson.page) }) : t("pageLearned", { page: lesson.page }))}</h2>
         <button id="home">${esc(t("toHome"))}</button>
       </section>`;
     document.getElementById("home").onclick = async () => { tg.BackButton && tg.BackButton.hide(); await loadToday(); renderHome(); };
@@ -680,7 +790,7 @@
     if (!items.length) return progress.some((p) => p.status === "learned") ? "" :
       `<section class="card"><h2>${esc(t("todayReview"))}</h2><p class="muted">${esc(t("nothingToReview"))}</p></section>`;
     const list = (arr, title) => arr.length ? `<p class="hint">${esc(title)}</p><div class="pages">${arr.map((i) =>
-      `<button class="pagebtn ${i.done ? "done" : ""} ${i.strength === "weak" ? "weak" : ""}" data-page="${i.page}" data-kind="${i.kind}">${i.done ? "✓ " : ""}${i.page}</button>`).join("")}</div>` : "";
+      `<button class="pagebtn ${i.done ? "done" : ""} ${i.strength === "weak" ? "weak" : ""}" data-page="${i.page}" data-kind="${i.kind}">${i.done ? "✓ " : ""}${esc(unitShort(i.page))}</button>`).join("")}</div>` : "";
     return `
       <section class="card">
         <h2>${esc(t("todayReview"))}</h2>
@@ -741,9 +851,9 @@
          <button id="rate_errors" class="secondary">${esc(t("rateErrors"))}</button>
          <button id="rate_forgot" class="secondary">${esc(t("rateForgot"))}</button>`;
     root.innerHTML = `${backBar()}
-      <div class="pager"><span>${esc(t("page", { n: review.page }))}</span>
+      <div class="pager"><span>${esc(unitTitle(review.page))}</span>
         <span class="muted">${esc(review.kind === "fresh" ? t("fresh") : t("old"))}</span></div>
-      <p class="instruction">${esc(t("rvInstruction", { page: review.page, n }))}</p>
+      <p class="instruction">${esc(Q.isSurahUnit(review.page) ? t("rvInstructionSurah", { name: unitTitle(review.page), n }) : t("rvInstruction", { page: review.page, n }))}</p>
       ${review.peek ? `<div class="mushaf" dir="rtl" lang="ar">${lines}</div>` : `<div class="hidden-text">…</div>`}
       <button id="rv_peek" class="secondary">${esc(review.peek ? t("hideText") : t("showText"))}</button>
       <div class="actions">${actions}</div>

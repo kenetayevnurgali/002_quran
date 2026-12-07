@@ -60,3 +60,17 @@ test("long ayah parts: read and recite each part, listen to the whole ayah once 
   assert.strictEqual(listen.unit.text, "a b ۚ c d ۖ e f g ٢٨٢");
   assert.ok(steps.every((s) => s.count === 5));
 });
+
+test("short surah across two pages: chain per page, then each page part, then the whole surah", () => {
+  const sv = (n, page) => ({ key: `79:${n}`, page, words: [w(`a${n}`, n), w(String(n), n, true)] });
+  const surah = [sv(1, 583), sv(2, 583), sv(3, 584), sv(4, 584)];
+  const steps = M.buildSteps(surah, 5, { bySurah: true });
+  const kinds = steps.map((s) => `${s.kind}:${s.scope}`);
+  const chains = steps.filter((s) => s.scope === "chain" && s.kind === "read").map((s) => s.keys.join(","));
+  assert.deepStrictEqual(chains, ["79:1,79:2", "79:3,79:4"], "the chain starts again on the new page");
+  assert.deepStrictEqual(kinds.slice(-4), ["read:segment", "listen:segment", "read:surah", "listen:surah"]);
+  // a surah on one page has no page-part steps
+  const one = M.buildSteps([sv(1, 604), sv(2, 604)], 5, { bySurah: true }).map((s) => s.scope);
+  assert.ok(!one.includes("segment"));
+  assert.deepStrictEqual(one.slice(-2), ["surah", "surah"]);
+});

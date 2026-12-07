@@ -169,6 +169,27 @@ test("students screen for the admin", async () => {
   assert.match(text(), /Ученики \(1\)/);
   assert.match(text(), /@drug/);
   assert.match(text(), /2–5, 7/);
-  assert.match(text(), /стр\. 8, шаг 2 из 15 · Расскажите аят 2:49/);
+  assert.match(text(), /Страница 8, шаг 2 из 15 · Расскажите аят 2:49/);
   assert.match(text(), /1-5/);
+});
+
+test("short surahs: list in either order, learn an-Nas as one unit, continue from home", async () => {
+  win.document.querySelector('[data-back]') && win.document.querySelector('[data-back]').click();
+  await tick(); await tick();
+  await click("surahs");
+  assert.match(text(), /2\. аль-Бакара/);
+  const rows = () => [...win.document.querySelectorAll(".surahrow[data-unit]")].map((b) => b.dataset.unit);
+  assert.strictEqual(rows()[0], "1078");
+  const sel = $("su_order"); sel.value = "backward"; sel.dispatchEvent(new win.Event("change")); await tick();
+  assert.strictEqual(rows()[0], "1114");
+  assert.strictEqual(rows().length, 37);
+  win.document.querySelector('.surahrow[data-unit="1114"]').click(); await tick();
+  assert.match(text(), /Сура 114 ан-Нас/);
+  await click("su_learn");
+  assert.match(text(), /Сура 114 ан-Нас/);
+  while ($("count")) await click("count");
+  await click("next");
+  assert.ok(calls.some((c) => c.startsWith("PUT /api/progress/1114")));
+  win.document.querySelector('[data-back]').click(); await tick(); await tick();
+  assert.match($("surah_continue").textContent, /Продолжить: Сура 114 ан-Нас/);
 });

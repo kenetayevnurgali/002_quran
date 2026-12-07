@@ -1,8 +1,29 @@
 // Quran text, page layout, splitting of long ayahs and audio URLs.
 // Works in the browser (window.Quran) and in Node for tests (module.exports).
 (function (root) {
-  // Test scope: one surah, one reciter. Extend these tables to add more.
+  // Test scope: al-Baqarah (learned page by page) and surahs 78–114 (learned surah by surah), one reciter.
   const SURAHS = { 2: { firstPage: 2, lastPage: 49, ayahs: 286, name: { ru: "аль-Бакара", kk: "әл-Бақара" } } };
+  // [number, ayahs, first mushaf page, Russian name, Kazakh name]
+  const SHORT = [
+    [78, 40, 582, "ан-Наба", "Нәбә"], [79, 46, 583, "ан-Назиат", "Нәзиғат"], [80, 42, 585, "Абаса", "Абаса"],
+    [81, 29, 586, "ат-Таквир", "Тәкуир"], [82, 19, 587, "аль-Инфитар", "Инфитар"], [83, 36, 587, "аль-Мутаффифин", "Мұтаффифин"],
+    [84, 25, 589, "аль-Иншикак", "Иншиқақ"], [85, 22, 590, "аль-Бурудж", "Бұруж"], [86, 17, 591, "ат-Тарик", "Тарық"],
+    [87, 19, 591, "аль-Аля", "Ағла"], [88, 26, 592, "аль-Гашия", "Ғашия"], [89, 30, 593, "аль-Фаджр", "Фәжр"],
+    [90, 20, 594, "аль-Балад", "Бәләд"], [91, 15, 595, "аш-Шамс", "Шәмс"], [92, 21, 595, "аль-Лайль", "Ләйл"],
+    [93, 11, 596, "ад-Духа", "Духа"], [94, 8, 596, "аш-Шарх", "Шарх"], [95, 8, 597, "ат-Тин", "Тин"],
+    [96, 19, 597, "аль-Аляк", "Ғалақ"], [97, 5, 598, "аль-Кадр", "Қадр"], [98, 8, 598, "аль-Баййина", "Бәййина"],
+    [99, 8, 599, "аз-Зальзаля", "Зілзала"], [100, 11, 599, "аль-Адийат", "Адият"], [101, 11, 600, "аль-Кариа", "Қариға"],
+    [102, 8, 600, "ат-Такасур", "Тәкәсур"], [103, 3, 601, "аль-Аср", "Аср"], [104, 9, 601, "аль-Хумаза", "Һұмаза"],
+    [105, 5, 601, "аль-Филь", "Піл"], [106, 4, 602, "Курайш", "Құрайыш"], [107, 7, 602, "аль-Маун", "Мағұн"],
+    [108, 3, 602, "аль-Каусар", "Кәусар"], [109, 6, 603, "аль-Кафирун", "Кәфирун"], [110, 3, 603, "ан-Наср", "Нәср"],
+    [111, 5, 603, "аль-Масад", "Мәсәд"], [112, 4, 604, "аль-Ихлас", "Ихлас"], [113, 5, 604, "аль-Фаляк", "Фәлақ"],
+    [114, 6, 604, "ан-Нас", "Нас"],
+  ];
+  for (const [n, ayahs, firstPage, ru, kk] of SHORT) SURAHS[n] = { ayahs, firstPage, name: { ru, kk }, bySurah: true };
+  // Surahs learned as a whole are stored as progress "units" 1000 + surah number (pages are 1–604).
+  const SURAH_UNIT = 1000;
+  const isSurahUnit = (id) => id > SURAH_UNIT;
+  const surahOfUnit = (id) => id - SURAH_UNIT;
   const RECITERS = {
     ayyub: { folder: "Muhammad_Ayyoub_128kbps", name: { ru: "Мухаммад Аюб", kk: "Мұхаммад Аюб" } },
   };
@@ -38,9 +59,9 @@
       else if (useLocal) text = local[k++];
       else if (w.text_qpc_hafs) text = w.text_qpc_hafs;
       else { text = w.text_uthmani; if (!end) plain = true; }
-      return { text, line: w.line_number, end };
+      return { text, line: w.line_number, page: w.page_number || v.page_number || 0, end };
     });
-    return { key: v.verse_key, number: v.verse_number, plain, words };
+    return { key: v.verse_key, number: v.verse_number, page: v.page_number || (v.words[0] && v.words[0].page_number) || 0, plain, words };
   }
 
   function arabicDigits(n) {
@@ -51,7 +72,7 @@
   let localTextPromise = null;
   function loadLocalText(fetchImpl) {
     if (!localTextPromise) {
-      localTextPromise = (fetchImpl || fetch)("data/baqarah-hafs-v22.json")
+      localTextPromise = (fetchImpl || fetch)("data/hafs-v22.json")
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null);
     }
@@ -63,11 +84,12 @@
     const lines = new Map();
     for (const v of verses) {
       for (const w of v.words) {
-        if (!lines.has(w.line)) lines.set(w.line, []);
-        lines.get(w.line).push({ verseKey: v.key, text: w.text, end: w.end });
+        const key = (w.page || 0) * 100 + w.line; // a surah can cross pages: keep each page's lines apart
+        if (!lines.has(key)) lines.set(key, []);
+        lines.get(key).push({ verseKey: v.key, text: w.text, end: w.end });
       }
     }
-    return [...lines.keys()].sort((a, b) => a - b).map((line) => ({ line, items: lines.get(line) }));
+    return [...lines.keys()].sort((a, b) => a - b).map((key) => ({ line: key % 100, page: Math.floor(key / 100), items: lines.get(key) }));
   }
 
   function lineCount(words) {
@@ -103,10 +125,10 @@
   }
 
   async function fetchPage(page, fetchImpl, storage, localText) {
-    const cacheKey = `quran:page:${page}:v4`;
+    const cacheKey = `quran:page:${page}:v5`;
     const cached = storage && storage.getItem(cacheKey);
     if (cached) return JSON.parse(cached);
-    const url = `${API}/verses/by_page/${page}?words=true&word_fields=text_uthmani,text_qpc_hafs,line_number&per_page=50`;
+    const url = `${API}/verses/by_page/${page}?words=true&word_fields=text_uthmani,text_qpc_hafs,line_number,page_number&per_page=50`;
     const res = await (fetchImpl || fetch)(url);
     if (!res.ok) throw new Error("quran api " + res.status);
     const data = await res.json();
@@ -118,7 +140,28 @@
     return verses;
   }
 
-  const api = { SURAHS, RECITERS, STOP_MARKS, audioUrl, normalizeVerse, pageLines, splitVerse, partText, fetchPage };
+  async function fetchSurah(n, fetchImpl, storage, localText) {
+    const cacheKey = `quran:surah:${n}:v1`;
+    const cached = storage && storage.getItem(cacheKey);
+    if (cached) return JSON.parse(cached);
+    const url = `${API}/verses/by_chapter/${n}?words=true&word_fields=text_uthmani,text_qpc_hafs,line_number,page_number&per_page=50`;
+    const res = await (fetchImpl || fetch)(url);
+    if (!res.ok) throw new Error("quran api " + res.status);
+    const data = await res.json();
+    if (localText === undefined && typeof window !== "undefined") localText = await loadLocalText(fetchImpl);
+    const verses = data.verses.map((v) => normalizeVerse(v, localText));
+    if (storage) {
+      try { storage.setItem(cacheKey, JSON.stringify(verses)); } catch (e) { /* storage full: skip cache */ }
+    }
+    return verses;
+  }
+
+  // A progress unit is a mushaf page (al-Baqarah) or a whole surah (1000 + number).
+  function fetchUnit(id, fetchImpl, storage, localText) {
+    return isSurahUnit(id) ? fetchSurah(surahOfUnit(id), fetchImpl, storage, localText) : fetchPage(id, fetchImpl, storage, localText);
+  }
+
+  const api = { SURAHS, SURAH_UNIT, isSurahUnit, surahOfUnit, fetchSurah, fetchUnit, RECITERS, STOP_MARKS, audioUrl, normalizeVerse, pageLines, splitVerse, partText, fetchPage };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Quran = api;
 })(typeof window !== "undefined" ? window : globalThis);

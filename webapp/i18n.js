@@ -247,7 +247,7 @@ Object.assign(window.I18N.kk, {
 Object.assign(window.I18N.ru, {
   students: "Ученики",
   yourId: "Ваш Telegram ID: {id}",
-  stuPosition: "стр. {page}, шаг {i} из {n}",
+  stuPosition: "{page}, шаг {i} из {n}",
   stuActive: "Последняя активность: {day} · с нами с {since}",
   stuNow: "Сейчас учит:",
   stuLearned: "Выучил в приложении (стр.):",
@@ -264,7 +264,7 @@ Object.assign(window.I18N.ru, {
 Object.assign(window.I18N.kk, {
   students: "Шәкірттер",
   yourId: "Сіздің Telegram ID: {id}",
-  stuPosition: "{page}-бет, {n} қадамның {i}-сі",
+  stuPosition: "{page}, {n} қадамның {i}-сі",
   stuActive: "Соңғы белсенділік: {day} · {since} бастап бізбен",
   stuNow: "Қазір жаттап жатыр:",
   stuLearned: "Қосымшада жаттады (бет):",
@@ -278,3 +278,46 @@ Object.assign(window.I18N.kk, {
   stuRating: "Баға",
   stuNone: "әзірге жоқ",
 });
+
+Object.assign(window.I18N.ru, {
+  surahs: "Суры",
+  surahTitle: "Сура {n} {name}",
+  surahLearned: "{name} выучена. Пусть Аллах сохранит её в вашем сердце! Не забывайте повторять.",
+  rvInstructionSurah: "Повторите суру {name} наизусть {n} раз: сначала по памяти, потом сверьтесь с текстом.",
+  st_read_segment: "Прочитайте часть суры на странице {p} вслух {n} раз.",
+  st_listen_segment: "Послушайте часть суры на странице {p} {n} раз.",
+  st_read_surah: "Прочитайте всю суру вслух {n} раз, глядя в текст.",
+  st_listen_surah: "Послушайте всю суру {n} раз.",
+  ayahsCount: "{n} аятов",
+  byPages: "по страницам {a}–{b}",
+  surahOrder: "Порядок сур",
+  orderForward: "С начала: 78 ан-Наба → 114 ан-Нас",
+  orderBackward: "С конца: 114 ан-Нас → 78 ан-Наба",
+  continueSurah: "Продолжить: {name}",
+  startSurah: "Учить дальше: {name}",
+  continueThis: "Продолжить учить",
+  iKnowSurah: "Я уже знаю эту суру",
+});
+Object.assign(window.I18N.kk, {
+  surahs: "Сүрелер",
+  surahTitle: "{n} {name} сүресі",
+  surahLearned: "{name} жатталды. Алла оны жүрегіңізде сақтасын! Қайталауды ұмытпаңыз.",
+  rvInstructionSurah: "{name} сүресін жатқа {n} рет қайталаңыз: алдымен жаттан, сосын мәтінмен тексеріңіз.",
+  st_read_segment: "Сүренің {p}-беттегі бөлігін дауыстап {n} рет оқыңыз.",
+  st_listen_segment: "Сүренің {p}-беттегі бөлігін {n} рет тыңдаңыз.",
+  st_read_surah: "Бүкіл сүрені мәтінге қарап, дауыстап {n} рет оқыңыз.",
+  st_listen_surah: "Бүкіл сүрені {n} рет тыңдаңыз.",
+  ayahsCount: "{n} аят",
+  byPages: "беттер бойынша {a}–{b}",
+  surahOrder: "Сүрелер реті",
+  orderForward: "Басынан: 78 Нәбә → 114 Нас",
+  orderBackward: "Соңынан: 114 Нас → 78 Нәбә",
+  continueSurah: "Жалғастыру: {name}",
+  startSurah: "Әрі қарай жаттау: {name}",
+  continueThis: "Жаттауды жалғастыру",
+  iKnowSurah: "Бұл сүрені білемін",
+});
+Object.assign(window.I18N.ru, { stuSurahs: "Короткие суры (выучены или знал):" });
+Object.assign(window.I18N.kk, { stuSurahs: "Қысқа сүрелер (жатталған не бұрын білген):" });
+Object.assign(window.I18N.ru, { pickAyahSurah: "Аяты этой суры (нажмите, чтобы перейти):" });
+Object.assign(window.I18N.kk, { pickAyahSurah: "Осы сүренің аяттары (өту үшін басыңыз):" });
