@@ -47,3 +47,16 @@ test("each ayah's text ends with its end-of-ayah sign, also inside a chain", () 
   assert.strictEqual(steps[0].unit.text, "w1_0 1");
   assert.strictEqual(chain.text, "w1_0 1 w2_0 w2_1 2");
 });
+
+test("long ayah parts: read and recite each part, listen to the whole ayah once after the last part", () => {
+  const long = { key: "2:282", words: [
+    w("a", 1), w("b ۚ", 2), w("c", 3), w("d ۖ", 4), w("e", 5), w("f", 5), w("g", 6), w("٢٨٢", 6, true)] };
+  const steps = M.buildSteps([long], 5);
+  const kinds = steps.filter((s) => s.scope === "unit").map((s) => s.kind);
+  const parts = M.units([long]).length;
+  assert.ok(parts > 1);
+  assert.strictEqual(kinds.filter((k) => k === "listen").length, 1);
+  const listen = steps.find((s) => s.scope === "unit" && s.kind === "listen");
+  assert.strictEqual(listen.unit.text, "a b ۚ c d ۖ e f g ٢٨٢");
+  assert.ok(steps.every((s) => s.count === 5));
+});

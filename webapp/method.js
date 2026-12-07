@@ -25,7 +25,8 @@
       // The last part ends with the ayah-end sign and number, so readers see where the ayah ends.
       const endWord = v.words.find((w) => w.end);
       if (endWord) parts[parts.length - 1] = parts[parts.length - 1].concat([endWord]);
-      parts.forEach((words, i) => out.push({ key: v.key, part: parts.length > 1 ? i + 1 : 0, parts: parts.length, words }));
+      const fullText = parts.map((p) => Q.partText(p)).join(" ");
+      parts.forEach((words, i) => out.push({ key: v.key, part: parts.length > 1 ? i + 1 : 0, parts: parts.length, words, fullText }));
     }
     return out;
   }
@@ -48,7 +49,17 @@
       const us = units(half);
       us.forEach((u) => {
         const unit = { key: u.key, part: u.part, parts: u.parts, text: Q.partText(u.words) };
-        for (const kind of ["read", "recite", "listen"]) steps.push({ kind, scope: "unit", unit, index, keys: [u.key], count });
+        if (u.parts > 1) {
+          // Part of a long ayah: read and recite only; the audio is the whole ayah, so it is
+          // listened to once all its parts are done.
+          for (const kind of ["read", "recite"]) steps.push({ kind, scope: "unit", unit, index, keys: [u.key], count });
+          if (u.part === u.parts) {
+            const whole = { key: u.key, part: 0, parts: 1, text: u.fullText };
+            steps.push({ kind: "listen", scope: "unit", unit: whole, index, keys: [u.key], count });
+          }
+        } else {
+          for (const kind of ["read", "recite", "listen"]) steps.push({ kind, scope: "unit", unit, index, keys: [u.key], count });
+        }
         learned.push(u);
         if (learned.length > 1) {
           const upTo = learned.slice();
