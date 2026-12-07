@@ -27,6 +27,8 @@ class Settings:
     cors_origins: tuple[str, ...] = field(
         default_factory=lambda: tuple(o.strip() for o in os.getenv("CORS_ORIGINS", "*").split(",") if o.strip())
     )
+    # Secret for the hourly reminder call (cron-job.org): /api/cron/remind?key=...
+    cron_secret: str = field(default_factory=lambda: os.getenv("CRON_SECRET", ""))
     # How long a Telegram login stays valid, in seconds.
     auth_max_age: int = field(default_factory=lambda: int(os.getenv("AUTH_MAX_AGE", "86400")))
 

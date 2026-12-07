@@ -10,6 +10,9 @@
   let playback = null; // { key, i, n }
   let progress = []; // [{page, status, step, known_before}]
   let lesson = null; // { page, verses, steps, index, count, peek, listened }
+  let today = null; // daily plan from /api/today
+  let homeNote = ""; // gentle message shown on the home screen
+  let review = null; // { page, kind, verses, count, peek }
 
   const t = (key, vars) => {
     let s = (window.I18N[lang] || window.I18N.ru)[key] || key;
@@ -38,6 +41,10 @@
     root.innerHTML = `
       <h1>${esc(t("greeting", { name: profile.first_name }))}</h1>
       <p class="principle">${esc(t("principle"))}</p>
+      ${homeNote ? `<p class="gentle">${esc(homeNote)}</p>` : ""}
+      ${checkinCard()}
+      ${reviewCard()}
+      ${today && !today.review_done && (today.fresh.length + today.old.length) ? `<p class="hint">${esc(t("reviewFirstHint"))}</p>` : ""}
       ${lessonButton()}
       <button id="read" class="secondary">${esc(t("freeRead"))} · ${esc(t("surah", { name: SURAH.name[lang] }))}</button>
       <section class="card">
@@ -53,9 +60,18 @@
           <input id="start_page" type="number" min="${SURAH.firstPage}" max="${SURAH.lastPage}" inputmode="numeric" value="${profile.start_page || ""}">
           <span class="hint">${esc(t("startPageHint"))}</span>
         </label>
+        <label>${esc(t("oldPerDay"))}
+          <input id="old_per_day" type="number" min="0" max="60" inputmode="numeric" value="${profile.old_pages_per_day}">
+        </label>
+        <label>${esc(t("remindHour"))}
+          <select id="remind_hour">${Array.from({ length: 24 }, (_, h) =>
+            `<option value="${h}" ${h === profile.remind_hour ? "selected" : ""}>${String(h).padStart(2, "0")}:00</option>`).join("")}</select>
+        </label>
+        <label class="check"><input id="reminders_on" type="checkbox" ${profile.reminders_on ? "checked" : ""}> ${esc(t("remindersOn"))}</label>
         <button id="save">${esc(t("save"))}</button>
         <p class="muted" id="note">${note ? esc(note) : ""}</p>
       </section>`;
+    bindHome();
     document.getElementById("language").onchange = (e) => { lang = e.target.value; save(); };
     document.getElementById("save").onclick = save;
     document.getElementById("read").onclick = () => openPage(currentLessonPage() || clampPage(profile.start_page));
@@ -65,7 +81,14 @@
 
   async function save() {
     const page = parseInt(document.getElementById("start_page").value, 10);
-    const body = { language: lang, reciter: document.getElementById("reciter").value };
+    const body = {
+      language: lang,
+      reciter: document.getElementById("reciter").value,
+      remind_hour: parseInt(document.getElementById("remind_hour").value, 10),
+      reminders_on: document.getElementById("reminders_on").checked,
+    };
+    const perDay = parseInt(document.getElementById("old_per_day").value, 10);
+    if (perDay >= 0 && perDay <= 60) body.old_pages_per_day = perDay;
     if (page >= SURAH.firstPage && page <= SURAH.lastPage) body.start_page = page;
     try {
       profile = await api("PATCH", "/api/me", body);
@@ -222,6 +245,7 @@
       try {
         profile = await api("POST", "/api/onboarding", { known_pages: known, start_page: start });
         progress = await api("GET", "/api/progress");
+        await loadToday();
         renderHome();
       } catch (e) {
         document.getElementById("note").textContent = t("error");
@@ -371,7 +395,7 @@
         <h2>${esc(t("pageLearned", { page: lesson.page }))}</h2>
         <button id="home">${esc(t("toHome"))}</button>
       </section>`;
-    document.getElementById("home").onclick = () => { tg.BackButton && tg.BackButton.hide(); renderHome(); };
+    document.getElementById("home").onclick = async () => { tg.BackButton && tg.BackButton.hide(); await loadToday(); renderHome(); };
   }
 
   // Plays the step's ayahs in order, the whole sequence `count` times.
@@ -403,6 +427,117 @@
     playNext();
   }
 
+  // ---------- Daily check-in and review ----------
+  const BUCKETS = ["0", "1-5", "5-10", "10+"];
+  let ciAnswers = { yesterday: null, old: null };
+
+  function checkinCard() {
+    if (!today || !today.checkin_needed) return "";
+    const row = (q) => `<div class="choices" data-q="${q}">${BUCKETS.map((b) =>
+      `<button class="choice ${ciAnswers[q] === b ? "on" : ""}" data-b="${b}">${b}</button>`).join("")}</div>`;
+    return `
+      <section class="card">
+        <h2>${esc(t("ciTitle"))}</h2>
+        <p>${esc(t("ciYesterday"))}</p>${row("yesterday")}
+        <p>${esc(t("ciOld"))}</p>${row("old")}
+        <button id="ci_send">${esc(t("ciSend"))}</button>
+        <p class="muted" id="ci_note"></p>
+      </section>`;
+  }
+
+  function reviewCard() {
+    if (!today) return "";
+    const items = today.fresh.concat(today.old);
+    if (!items.length) return progress.some((p) => p.status === "learned") ? "" :
+      `<section class="card"><h2>${esc(t("todayReview"))}</h2><p class="muted">${esc(t("nothingToReview"))}</p></section>`;
+    const list = (arr, title) => arr.length ? `<p class="hint">${esc(title)}</p><div class="pages">${arr.map((i) =>
+      `<button class="pagebtn ${i.done ? "done" : ""} ${i.strength === "weak" ? "weak" : ""}" data-page="${i.page}" data-kind="${i.kind}">${i.done ? "✓ " : ""}${i.page}</button>`).join("")}</div>` : "";
+    return `
+      <section class="card">
+        <h2>${esc(t("todayReview"))}</h2>
+        ${today.review_done ? `<p class="principle">${esc(t("reviewDone"))}</p>` : ""}
+        ${list(today.fresh, t("fresh"))}
+        ${list(today.old, t("old"))}
+      </section>`;
+  }
+
+  function bindHome() {
+    root.querySelectorAll(".choices").forEach((row) => {
+      row.querySelectorAll(".choice").forEach((b) => {
+        b.onclick = () => { ciAnswers[row.dataset.q] = b.dataset.b; renderHome(); };
+      });
+    });
+    const send = document.getElementById("ci_send");
+    if (send) send.onclick = async () => {
+      if (!ciAnswers.yesterday || !ciAnswers.old) { document.getElementById("ci_note").textContent = t("ciPick"); return; }
+      try {
+        const r = await api("POST", "/api/checkin", ciAnswers);
+        today.checkin_needed = false;
+        homeNote = r.review_first ? t("reviewFirst") : "";
+        renderHome();
+      } catch (e) { document.getElementById("ci_note").textContent = t("error"); }
+    };
+    root.querySelectorAll(".pagebtn").forEach((b) => {
+      b.onclick = () => openReview(parseInt(b.dataset.page, 10), b.dataset.kind);
+    });
+  }
+
+  async function loadToday() {
+    try { today = await api("GET", "/api/today"); } catch (e) { today = null; }
+  }
+
+  async function openReview(page, kind) {
+    stopAudio();
+    view.name = "review";
+    tg.BackButton && tg.BackButton.show();
+    root.innerHTML = `<p class="muted">${esc(t("loading"))}</p>`;
+    try {
+      const verses = await Q.fetchPage(page, null, window.localStorage);
+      review = { page, kind, verses, count: 0, peek: false };
+      renderReview();
+    } catch (e) {
+      root.innerHTML = `<p class="muted">${esc(t("textError"))}</p>`;
+    }
+  }
+
+  function renderReview(note) {
+    const n = profile.repeats || 5;
+    const lines = Q.pageLines(review.verses)
+      .map((l) => `<div class="line">${l.items.map((w) => `<span class="w ${w.end ? "end" : ""}">${esc(w.text)}</span>`).join(" ")}</div>`)
+      .join("");
+    const actions = review.count < n
+      ? `<button id="rv_count">${esc(t("repeatedCount", { k: review.count, n }))}</button>`
+      : `<h2 class="center">${esc(t("rateTitle"))}</h2>
+         <button id="rate_easy">${esc(t("rateEasy"))}</button>
+         <button id="rate_errors" class="secondary">${esc(t("rateErrors"))}</button>
+         <button id="rate_forgot" class="secondary">${esc(t("rateForgot"))}</button>`;
+    root.innerHTML = `
+      <div class="pager"><span>${esc(t("page", { n: review.page }))}</span>
+        <span class="muted">${esc(review.kind === "fresh" ? t("fresh") : t("old"))}</span></div>
+      <p class="instruction">${esc(t("rvInstruction", { page: review.page, n }))}</p>
+      ${review.peek ? `<div class="mushaf" dir="rtl" lang="ar">${lines}</div>` : `<div class="hidden-text">…</div>`}
+      <button id="rv_peek" class="secondary">${esc(review.peek ? t("hideText") : t("showText"))}</button>
+      <div class="actions">${actions}</div>
+      <p class="muted center" id="status">${note ? esc(note) : ""}</p>`;
+    fitMushaf();
+    const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+    on("rv_peek", () => { review.peek = !review.peek; renderReview(); });
+    on("rv_count", () => { review.count += 1; tg.HapticFeedback && tg.HapticFeedback.impactOccurred("light"); renderReview(); });
+    const rate = (rating) => async () => {
+      try {
+        await api("POST", "/api/review/" + review.page, { rating, repeats: review.count });
+        await loadToday();
+        homeNote = "";
+        tg.BackButton && tg.BackButton.hide();
+        view.name = "home";
+        renderHome();
+      } catch (e) { renderReview(t("saveError")); }
+    };
+    on("rate_easy", rate("easy"));
+    on("rate_errors", rate("errors"));
+    on("rate_forgot", rate("forgot"));
+  }
+
   // ---------- Start ----------
   async function start() {
     if (!tg || !tg.initData) {
@@ -412,14 +547,17 @@
     tg.ready();
     tg.expand();
     if (tg.BackButton) {
-      tg.BackButton.onClick(() => { stopAudio(); tg.BackButton.hide(); view.name = "home"; lesson = null; renderHome(); });
+      tg.BackButton.onClick(async () => { stopAudio(); tg.BackButton.hide(); view.name = "home"; lesson = null; review = null; await loadToday(); renderHome(); });
     }
     lang = (tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code || "").startsWith("kk") ? "kk" : "ru";
     root.innerHTML = `<p class="muted">${esc(t("loading"))}</p>`;
     try {
       profile = await api("POST", "/api/auth");
       lang = profile.language;
+      const tz = -new Date().getTimezoneOffset();
+      if (tz !== profile.tz_offset_minutes) profile = await api("PATCH", "/api/me", { tz_offset_minutes: tz });
       progress = await api("GET", "/api/progress");
+      await loadToday();
       if (!profile.start_page) renderOnboarding();
       else renderHome();
     } catch (e) {

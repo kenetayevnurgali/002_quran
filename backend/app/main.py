@@ -12,7 +12,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .bot import HttpTelegramClient, TelegramClient, handle_update, pick_language
 from .config import Settings, get_settings
 from .db import Database
-from .models import LANGUAGES, RECITERS, PageProgress, User
+from .models import LANGUAGES, RECITERS, CheckIn, PageProgress, ReviewLog, User
+from .reminders import TEXTS as REMINDER_TEXTS, reminder_text
+from .review import RATING_TO_STRENGTH, PageInfo, daily_plan, local_hour, local_today, reminder_level
 from .telegram_auth import InitDataError, TelegramUser, validate_init_data
 
 
@@ -26,6 +28,10 @@ class Profile(BaseModel):
     reciter: str
     repeats: int
     start_page: int | None
+    old_pages_per_day: int
+    remind_hour: int
+    tz_offset_minutes: int
+    reminders_on: bool
 
 
 class ProfileUpdate(BaseModel):
@@ -33,6 +39,23 @@ class ProfileUpdate(BaseModel):
     reciter: str | None = None
     repeats: int | None = Field(default=None, ge=1, le=50)
     start_page: int | None = Field(default=None, ge=1, le=604)
+    old_pages_per_day: int | None = Field(default=None, ge=0, le=60)
+    remind_hour: int | None = Field(default=None, ge=0, le=23)
+    tz_offset_minutes: int | None = Field(default=None, ge=-720, le=840)
+    reminders_on: bool | None = None
+
+
+BUCKETS = "^(0|1-5|5-10|10\\+)$"
+
+
+class CheckInBody(BaseModel):
+    yesterday: str = Field(pattern=BUCKETS)
+    old: str = Field(pattern=BUCKETS)
+
+
+class ReviewBody(BaseModel):
+    rating: str = Field(pattern="^(easy|errors|forgot)$")
+    repeats: int = Field(default=0, ge=0, le=100)
 
 
 class PageState(BaseModel):
@@ -64,7 +87,22 @@ def to_profile(user: User) -> Profile:
         reciter=user.reciter,
         repeats=user.repeats,
         start_page=user.start_page,
+        old_pages_per_day=user.old_pages_per_day,
+        remind_hour=user.remind_hour,
+        tz_offset_minutes=user.tz_offset_minutes,
+        reminders_on=user.reminders_on,
     )
+
+
+def mark_active(user: User) -> None:
+    user.last_active_date = local_today(user.tz_offset_minutes)
+
+
+def learned_on(p: PageProgress, tz: int):
+    if p.known_before or p.learned_at is None:
+        return None
+    at = p.learned_at if p.learned_at.tzinfo else p.learned_at.replace(tzinfo=timezone.utc)
+    return local_today(tz, at)
 
 
 def create_app(settings: Settings | None = None, telegram: TelegramClient | None = None) -> FastAPI:
@@ -158,6 +196,10 @@ def create_app(settings: Settings | None = None, telegram: TelegramClient | None
             user.repeats = body.repeats
         if body.start_page is not None:
             user.start_page = body.start_page
+        for name in ("old_pages_per_day", "remind_hour", "tz_offset_minutes", "reminders_on"):
+            value = getattr(body, name)
+            if value is not None:
+                setattr(user, name, value)
         s.add(user)
         await s.commit()
         return to_profile(user)
@@ -189,6 +231,8 @@ def create_app(settings: Settings | None = None, telegram: TelegramClient | None
         if body.status == "learned" and row.status != "learned":
             row.learned_at = now
         row.status = body.status
+        mark_active(user)
+        s.add(user)
         await s.commit()
         return to_state(row)
 
@@ -210,6 +254,108 @@ def create_app(settings: Settings | None = None, telegram: TelegramClient | None
         s.add(user)
         await s.commit()
         return to_profile(user)
+
+    async def page_infos(s: AsyncSession, user: User) -> dict[int, PageProgress]:
+        rows = await s.scalars(
+            select(PageProgress).where(PageProgress.user_id == user.id, PageProgress.status == "learned")
+        )
+        return {r.page: r for r in rows}
+
+    @app.get("/api/today")
+    async def today(
+        user: Annotated[User, Depends(current_user)],
+        s: Annotated[AsyncSession, Depends(session)],
+    ):
+        day = local_today(user.tz_offset_minutes)
+        rows = await page_infos(s, user)
+        infos = [
+            PageInfo(r.page, learned_on(r, user.tz_offset_minutes), r.known_before, r.last_reviewed, r.strength)
+            for r in rows.values()
+        ]
+        plan = daily_plan(infos, day, user.old_pages_per_day)
+        checkin = await s.get(CheckIn, (user.id, day))
+        items = plan["fresh"] + plan["old"]
+        return {
+            "date": day.isoformat(),
+            "checkin_needed": checkin is None and bool(rows),
+            "review_done": all(i["done"] for i in items),
+            **plan,
+        }
+
+    @app.post("/api/checkin")
+    async def checkin(
+        body: CheckInBody,
+        user: Annotated[User, Depends(current_user)],
+        s: Annotated[AsyncSession, Depends(session)],
+    ):
+        day = local_today(user.tz_offset_minutes)
+        row = await s.get(CheckIn, (user.id, day))
+        if row is None:
+            row = CheckIn(user_id=user.id, day=day)
+            s.add(row)
+        row.yesterday, row.old = body.yesterday, body.old
+        mark_active(user)
+        s.add(user)
+        await s.commit()
+        # Quality first: if nothing was repeated, suggest reviewing before new ayahs.
+        return {"ok": True, "review_first": body.yesterday == "0" or body.old == "0"}
+
+    @app.post("/api/review/{page}")
+    async def review(
+        page: int,
+        body: ReviewBody,
+        user: Annotated[User, Depends(current_user)],
+        s: Annotated[AsyncSession, Depends(session)],
+    ):
+        row = await s.get(PageProgress, (user.id, page))
+        if row is None or row.status != "learned":
+            raise HTTPException(404, "page is not learned yet")
+        day = local_today(user.tz_offset_minutes)
+        lo = learned_on(row, user.tz_offset_minutes)
+        kind = "fresh" if lo is not None and (day - lo).days < 7 else "old"
+        row.last_reviewed = day
+        row.strength = RATING_TO_STRENGTH[body.rating]
+        row.review_count += 1
+        s.add(ReviewLog(user_id=user.id, page=page, day=day, kind=kind, rating=body.rating, repeats=body.repeats))
+        mark_active(user)
+        s.add(user)
+        await s.commit()
+        return {"page": page, "strength": row.strength, "last_reviewed": day.isoformat()}
+
+    @app.api_route("/api/cron/remind", methods=["GET", "POST"])
+    async def remind(key: str = "", x_cron_key: Annotated[str | None, Header()] = None):
+        # Called every hour by an external scheduler (cron-job.org). Also keeps the free server awake.
+        if not settings.cron_secret or settings.cron_secret not in (key, x_cron_key):
+            raise HTTPException(403, "bad key")
+        sent = 0
+        async with db.sessionmaker() as s:
+            users = await s.scalars(select(User).where(User.reminders_on.is_(True), User.start_page.is_not(None)))
+            for user in users:
+                if local_hour(user.tz_offset_minutes) != user.remind_hour:
+                    continue
+                day = local_today(user.tz_offset_minutes)
+                if user.last_reminded_date == day:
+                    continue
+                created = local_today(user.tz_offset_minutes, user.created_at if user.created_at.tzinfo
+                                      else user.created_at.replace(tzinfo=timezone.utc))
+                days, level = reminder_level(user.last_active_date, day, created)
+                if level <= 0:
+                    continue
+                text = reminder_text(user.language, level, user.first_name, days, user.reminder_count)
+                markup = None
+                if settings.webapp_url:
+                    label = REMINDER_TEXTS.get(user.language, REMINDER_TEXTS["ru"])["button"]
+                    markup = {"inline_keyboard": [[{"text": label, "web_app": {"url": settings.webapp_url}}]]}
+                try:
+                    await tg.send_message(user.id, text, markup)
+                except Exception:
+                    log.exception("reminder to %s failed", user.id)
+                    continue
+                user.last_reminded_date = day
+                user.reminder_count += 1
+                sent += 1
+            await s.commit()
+        return {"sent": sent}
 
     @app.post("/telegram/webhook")
     async def webhook(request: Request, x_telegram_bot_api_secret_token: Annotated[str | None, Header()] = None):

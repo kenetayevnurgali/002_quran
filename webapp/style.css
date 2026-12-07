@@ -37,3 +37,14 @@ button.secondary { background: transparent; color: var(--button); border: 1px so
 .bar { height: 6px; background: var(--card); border-radius: 3px; overflow: hidden; margin-bottom: 8px; }
 .bar > div { height: 100%; background: var(--button); }
 .hidden-text { text-align: center; font-size: 32px; color: var(--hint); padding: 24px 0; }
+.gentle { background: #fff6dc; color: #5b4a12; border-radius: 10px; padding: 10px 12px; }
+.choices { display: flex; gap: 6px; margin-bottom: 12px; }
+.choice { flex: 1; padding: 10px 0; background: transparent; color: var(--button); border: 1px solid var(--button); }
+.choice.on { background: var(--button); color: var(--button-text); }
+.pages { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.pagebtn { width: auto; min-width: 52px; padding: 8px 10px; }
+.pagebtn.done { background: transparent; color: var(--hint); border: 1px solid #ccc; }
+.pagebtn.weak:not(.done) { background: #c0392b; }
+label.check { display: flex; align-items: center; gap: 8px; color: var(--text); }
+label.check input { width: auto; margin: 0; }
+.actions button + button { margin-top: 8px; }

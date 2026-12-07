@@ -12,7 +12,15 @@ const page8 = { verses: [
 ]};
 
 const calls = [];
-let server = { profile: { id: 1, first_name: "Нургали", language: "ru", reciter: "ayyub", repeats: 2, start_page: null }, progress: [] };
+let server = { profile: { id: 1, first_name: "Нургали", language: "ru", reciter: "ayyub", repeats: 2, start_page: null,
+  old_pages_per_day: 2, remind_hour: 20, tz_offset_minutes: 300, reminders_on: true }, progress: [], reviews: [], checkins: [] };
+const todayPlan = () => {
+  const learned = server.progress.filter((p) => p.status === "learned");
+  const old = learned.slice(0, 2).map((p) => ({ page: p.page, kind: "old", strength: "medium",
+    done: server.reviews.some((r) => r.page === p.page) }));
+  return { date: "2026-12-10", checkin_needed: learned.length > 0 && server.checkins.length === 0,
+    review_done: old.every((i) => i.done), fresh: [], old };
+};
 async function fakeFetch(url, opts = {}) {
   const method = opts.method || "GET";
   calls.push(method + " " + url.replace("https://api.test", ""));
@@ -21,6 +29,11 @@ async function fakeFetch(url, opts = {}) {
   if (url.includes("api.quran.com")) return ok(page8);
   if (url.endsWith("/api/auth")) return ok(server.profile);
   if (url.endsWith("/api/progress") && method === "GET") return ok(server.progress);
+  if (url.endsWith("/api/me") && method === "PATCH") { Object.assign(server.profile, body); return ok(server.profile); }
+  if (url.endsWith("/api/today")) return ok(todayPlan());
+  if (url.endsWith("/api/checkin")) { server.checkins.push(body); return ok({ ok: true, review_first: body.yesterday === "0" || body.old === "0" }); }
+  const rv = url.match(/\/api\/review\/(\d+)$/);
+  if (rv) { server.reviews.push({ page: +rv[1], ...body }); return ok({ page: +rv[1], strength: "strong" }); }
   if (url.endsWith("/api/onboarding")) {
     server.profile.start_page = body.start_page;
     server.progress = body.known_pages.map((p) => ({ page: p, status: "learned", step: 0, known_before: true }));
@@ -77,4 +90,27 @@ test("onboarding, full lesson with a mistake, page saved as learned", async () =
   assert.strictEqual(played[0], "https://everyayah.com/data/Muhammad_Ayyoub_128kbps/002049.mp3");
   const row = server.progress.find((p) => p.page === 8);
   assert.strictEqual(row.status, "learned");
+});
+
+test("check-in before the lesson, then review an old page", async () => {
+  await click("home"); // from the "page learned" screen
+  assert.match(text(), /Перед уроком/);
+  const pick = (q, b) => win.document.querySelector(`.choices[data-q="${q}"] .choice[data-b="${b}"]`).click();
+  await click("ci_send");
+  assert.match(text(), /Выберите ответ/);
+  pick("yesterday", "0"); await tick(); pick("old", "5-10"); await tick();
+  await click("ci_send");
+  assert.deepStrictEqual(server.checkins[0], { yesterday: "0", old: "5-10" });
+  assert.match(text(), /важно выучить навсегда/);
+  assert.match(text(), /Сначала повторение/);
+  const pageBtn = () => win.document.querySelector('.pagebtn[data-page="2"]');
+  pageBtn().click(); await tick(); await tick();
+  assert.match(text(), /Повторите страницу 2 наизусть 2 раз/);
+  assert.ok(!win.document.querySelector(".mushaf"), "text hidden until asked");
+  await click("rv_peek");
+  assert.ok(win.document.querySelector(".mushaf"));
+  await click("rv_count"); await click("rv_count");
+  await click("rate_errors");
+  assert.deepStrictEqual(server.reviews[0], { page: 2, rating: "errors", repeats: 2 });
+  assert.match(pageBtn().textContent, /✓/);
 });

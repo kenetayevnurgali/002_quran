@@ -27,6 +27,7 @@ async def ctx(tmp_path):
         cors_origins=("*",),
         auth_max_age=86400,
         public_url="",
+        cron_secret="cronkey",
     )
     tg = FakeTelegram()
     app = create_app(settings, telegram=tg)
@@ -52,6 +53,7 @@ async def test_first_login_creates_user(ctx):
     assert r.json() == {
         "id": 7, "first_name": "Нургали", "language": "ru",
         "reciter": "ayyub", "repeats": 5, "start_page": None,
+        "old_pages_per_day": 2, "remind_hour": 20, "tz_offset_minutes": 300, "reminders_on": True,
     }
 
 
@@ -148,3 +150,57 @@ async def test_progress_is_per_user_and_validated(ctx):
     assert other == []
     assert (await client.put("/api/progress/700", headers=auth(), json={"step": 1})).status_code == 422
     assert (await client.put("/api/progress/8", headers=auth(), json={"step": 1, "status": "bad"})).status_code == 422
+
+
+async def test_today_plan_checkin_and_review(ctx):
+    client, _ = ctx
+    await client.post("/api/onboarding", headers=auth(), json={"known_pages": [2, 3, 4], "start_page": 5})
+    today = (await client.get("/api/today", headers=auth())).json()
+    assert today["checkin_needed"] is True
+    assert today["fresh"] == []
+    assert [p["page"] for p in today["old"]] == [2, 3]
+    assert today["review_done"] is False
+
+    r = await client.post("/api/checkin", headers=auth(), json={"yesterday": "0", "old": "5-10"})
+    assert r.json() == {"ok": True, "review_first": True}
+    assert (await client.post("/api/checkin", headers=auth(), json={"yesterday": "7", "old": "0"})).status_code == 422
+
+    r = await client.post("/api/review/2", headers=auth(), json={"rating": "forgot", "repeats": 5})
+    assert r.json()["strength"] == "weak"
+    await client.post("/api/review/3", headers=auth(), json={"rating": "easy", "repeats": 5})
+    today = (await client.get("/api/today", headers=auth())).json()
+    assert today["checkin_needed"] is False
+    assert today["review_done"] is True
+    assert (await client.post("/api/review/40", headers=auth(), json={"rating": "easy"})).status_code == 404
+
+
+async def test_newly_learned_page_is_fresh_next_day(ctx):
+    client, _ = ctx
+    await client.post("/api/onboarding", headers=auth(), json={"known_pages": [], "start_page": 2})
+    await client.put("/api/progress/2", headers=auth(), json={"step": 30, "status": "learned"})
+    today = (await client.get("/api/today", headers=auth())).json()
+    assert today["fresh"] == []  # learned today: review starts tomorrow
+    assert today["old"] == []
+
+
+async def test_cron_remind_sends_once_at_hour(ctx):
+    from datetime import datetime, timezone
+    client, tg = ctx
+    hour = (datetime.now(timezone.utc).hour + 5) % 24  # local hour at UTC+5
+    await client.post("/api/onboarding", headers=auth(), json={"known_pages": [], "start_page": 2})
+    await client.patch("/api/me", headers=auth(), json={"remind_hour": hour, "tz_offset_minutes": 300})
+    # The person was active today (onboarding doesn't count, saving a step does) -> no reminder
+    await client.put("/api/progress/2", headers=auth(), json={"step": 1})
+    assert (await client.post("/api/cron/remind?key=cronkey")).json() == {"sent": 0}
+
+    # Another user, not active, should get exactly one reminder today
+    other = auth({"id": 50, "first_name": "Али", "language_code": "kk"})
+    await client.post("/api/onboarding", headers=other, json={"known_pages": [], "start_page": 2})
+    await client.patch("/api/me", headers=other, json={"remind_hour": hour, "tz_offset_minutes": 300})
+    tg.sent.clear()
+    assert (await client.post("/api/cron/remind?key=cronkey")).json() == {"sent": 1}
+    chat_id, text, markup = tg.sent[0]
+    assert chat_id == 50 and "Али" in text
+    assert markup["inline_keyboard"][0][0]["text"] == "Жалғастыру"
+    assert (await client.post("/api/cron/remind?key=cronkey")).json() == {"sent": 0}
+    assert (await client.post("/api/cron/remind?key=wrong")).status_code == 403
