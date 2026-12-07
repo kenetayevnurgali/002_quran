@@ -286,7 +286,7 @@
       <section class="card" id="surah_card">
         <h2>${esc(unitTitle(selected))}</h2>
         <div class="actions">
-          <button id="su_learn">${esc(st && st.status === "learning" ? t("continueThis") : t("learnThis"))}</button>
+          <button id="su_learn">${esc(st && st.status === "learning" ? t("continueThis") : t("learnSurah"))}</button>
           ${!st || st.status !== "learned" ? `<button id="su_known" class="secondary">${esc(t("iKnowSurah"))}</button>` : ""}
           ${st ? `<button id="su_reset" class="secondary">${esc(t("resetMark"))}</button>` : ""}
           <button id="su_read" class="secondary">${esc(t("readThis"))}</button>
