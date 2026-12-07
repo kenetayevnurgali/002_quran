@@ -209,3 +209,14 @@ test("hint in a from-memory step shows the text for 2 seconds only", async () =>
   await click("count");
   assert.ok($("peek").disabled, "the next repetition shares the same 3 hints");
 });
+
+test("language switch at the top of the home screen", async () => {
+  win.document.querySelector('[data-back]') && win.document.querySelector('[data-back]').click();
+  await tick(); await tick();
+  win.document.querySelector('.langbar [data-lang="kk"]').click(); await tick(); await tick();
+  assert.strictEqual(server.profile.language, "kk");
+  assert.match(text(), /Менің беттерім/);
+  assert.match(text(), /30-пара сүрелері/);
+  win.document.querySelector('.langbar [data-lang="ru"]').click(); await tick(); await tick();
+  assert.match(text(), /Мои страницы/);
+});

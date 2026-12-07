@@ -83,3 +83,6 @@ button.back { width: auto; background: transparent; color: var(--button); paddin
 .surahrow.learned { border-color: #2e7d5b; box-shadow: inset 4px 0 0 #2e7d5b; }
 .surahrow.learning { border-color: #d9a520; box-shadow: inset 4px 0 0 #d9a520; }
 .surahrow.picked { outline: 2px solid var(--button); }
+.langbar { display: flex; justify-content: flex-end; gap: 6px; margin-bottom: 8px; }
+.langbar button { min-height: 40px; background: transparent; color: var(--button); border: 1px solid var(--button); }
+.langbar button.on { background: var(--button); color: var(--button-text); }

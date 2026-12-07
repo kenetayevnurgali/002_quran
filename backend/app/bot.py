@@ -65,7 +65,7 @@ class HttpTelegramClient:
                 r.raise_for_status()
 
 
-async def handle_update(update: dict, client: TelegramClient, webapp_url: str) -> None:
+async def handle_update(update: dict, client: TelegramClient, webapp_url: str, lang: str | None = None) -> None:
     message = update.get("message") or {}
     text = (message.get("text") or "").strip()
     chat = message.get("chat") or {}
@@ -73,7 +73,8 @@ async def handle_update(update: dict, client: TelegramClient, webapp_url: str) -
     if not text.startswith("/start") or "id" not in chat:
         return
 
-    lang = pick_language(sender.get("language_code"))
+    # The language chosen in the app wins; otherwise the Telegram app language.
+    lang = lang if lang in TEXTS else pick_language(sender.get("language_code"))
     t = TEXTS[lang]
     if not webapp_url:
         await client.send_message(chat["id"], t["no_app"])

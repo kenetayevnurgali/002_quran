@@ -56,7 +56,7 @@
     const reciterOptions = Object.entries(Q.RECITERS)
       .map(([id, r]) => `<option value="${id}" ${id === profile.reciter ? "selected" : ""}>${esc(r.name[lang])}</option>`)
       .join("");
-    root.innerHTML = `
+    root.innerHTML = `${langBar()}
       <h1>${esc(t("greeting", { name: profile.first_name }))}</h1>
       <p class="principle">${esc(t("principle"))}</p>
       ${homeNote ? `<p class="gentle">${esc(homeNote)}</p>` : ""}
@@ -71,12 +71,6 @@
       ${profile.is_admin ? `<button id="students" class="secondary">${esc(t("students"))}</button>` : ""}
       <section class="card">
         <h2>${esc(t("settings"))}</h2>
-        <label>${esc(t("language"))}
-          <select id="language">
-            <option value="kk" ${lang === "kk" ? "selected" : ""}>Қазақша</option>
-            <option value="ru" ${lang === "ru" ? "selected" : ""}>Русский</option>
-          </select>
-        </label>
         <label>${esc(t("reciter"))}<select id="reciter">${reciterOptions}</select></label>
         <label>${esc(t("startPage"))}
           <input id="start_page" type="number" min="${SURAH.firstPage}" max="${SURAH.lastPage}" inputmode="numeric" value="${profile.start_page || ""}">
@@ -100,7 +94,6 @@
         <p class="muted" id="note">${note ? esc(note) : ""}</p>
       </section>`;
     bindHome();
-    document.getElementById("language").onchange = (e) => { lang = e.target.value; save(); };
     document.getElementById("theme").onchange = (e) => { theme = e.target.value; localStorage.setItem("theme", theme); applyTheme(); };
     document.getElementById("save").onclick = save;
     document.getElementById("read").onclick = () => openPage(currentLessonPage() || clampPage(profile.start_page));
@@ -160,6 +153,8 @@
   root.addEventListener("click", (e) => {
     if (!e.target.closest) return;
     if (e.target.closest("[data-back]")) goHome();
+    const l = e.target.closest(".langbar [data-lang]");
+    if (l) setLanguage(l.dataset.lang);
     const f = e.target.closest("[data-font]");
     if (f) {
       fontStep = Math.max(0, Math.min(FONT_STEPS.length - 1, fontStep + parseInt(f.dataset.font, 10)));
@@ -390,6 +385,19 @@
     };
   }
 
+  // Language switch at the top of the home screen; saved in the profile (the bot uses it too).
+  function langBar() {
+    return `<div class="langbar" role="group" aria-label="${esc(t("language"))}">${[["kk", "Қазақша"], ["ru", "Русский"]]
+      .map(([v, name]) => `<button class="small ${lang === v ? "on" : ""}" data-lang="${v}" aria-pressed="${lang === v}">${name}</button>`).join("")}</div>`;
+  }
+
+  async function setLanguage(v) {
+    if (v === lang) return;
+    lang = v;
+    if (profile.start_page) renderHome(); else renderOnboarding();
+    try { profile = await api("PATCH", "/api/me", { language: v }); } catch (e) { renderHome(t("saveError")); }
+  }
+
   async function save() {
     const page = parseInt(document.getElementById("start_page").value, 10);
     const body = {
@@ -550,7 +558,7 @@
   function renderOnboarding() {
     document.documentElement.lang = lang;
     if (profile.start_page) { view.name = "onboarding"; tg.BackButton && tg.BackButton.show(); }
-    root.innerHTML = `${profile.start_page ? backBar() : ""}
+    root.innerHTML = `${profile.start_page ? backBar() : langBar()}
       <h1>${esc(t("greeting", { name: profile.first_name }))}</h1>
       <p class="principle">${esc(t("principle"))}</p>
       <section class="card">

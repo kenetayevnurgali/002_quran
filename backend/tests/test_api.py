@@ -260,3 +260,13 @@ async def test_short_surahs_are_units_1000_plus_number(ctx):
     await client.patch("/api/me", json={"old_pages_per_day": 10}, headers=h)
     plan = (await client.get("/api/today", headers=h)).json()
     assert 1112 in [i["page"] for i in plan["old"]] or 1112 in [i["page"] for i in plan["fresh"]]
+
+
+async def test_bot_uses_language_chosen_in_app(ctx):
+    client, tg = ctx
+    await client.post("/api/auth", headers=auth())
+    await client.patch("/api/me", json={"language": "kk"}, headers=auth())
+    update = {"message": {"text": "/start", "chat": {"id": 7}, "from": {"id": 7, "first_name": "Н", "language_code": "ru"}}}
+    await client.post("/telegram/webhook", json=update, headers={"X-Telegram-Bot-Api-Secret-Token": "s3cret"})
+    assert "Ассаламу алейкум" in tg.sent[-1][1]
+    assert tg.sent[-1][2]["inline_keyboard"][0][0]["text"] == "Жаттауды ашу"

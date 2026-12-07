@@ -441,7 +441,14 @@ def create_app(settings: Settings | None = None, telegram: TelegramClient | None
     async def webhook(request: Request, x_telegram_bot_api_secret_token: Annotated[str | None, Header()] = None):
         if not settings.webhook_secret or x_telegram_bot_api_secret_token != settings.webhook_secret:
             raise HTTPException(403, "bad secret")
-        await handle_update(await request.json(), tg, settings.webapp_url)
+        update = await request.json()
+        sender = (update.get("message") or {}).get("from") or {}
+        lang = None
+        if isinstance(sender.get("id"), int):
+            async with db.sessionmaker() as s:
+                known = await s.get(User, sender["id"])
+                lang = known.language if known else None
+        await handle_update(update, tg, settings.webapp_url, lang)
         return {"ok": True}
 
     return app
