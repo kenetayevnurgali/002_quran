@@ -1,0 +1,19 @@
+:root {
+  --bg: var(--tg-theme-bg-color, #fff);
+  --text: var(--tg-theme-text-color, #1c1c1c);
+  --hint: var(--tg-theme-hint-color, #8a8a8a);
+  --button: var(--tg-theme-button-color, #2e7d5b);
+  --button-text: var(--tg-theme-button-text-color, #fff);
+  --card: var(--tg-theme-secondary-bg-color, #f3f3f3);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 -apple-system, system-ui, sans-serif; }
+main { padding: 20px 16px 40px; max-width: 560px; margin: 0 auto; }
+h1 { font-size: 22px; margin: 0 0 8px; }
+h2 { font-size: 18px; margin: 0 0 12px; }
+.principle { font-weight: 600; }
+.muted { color: var(--hint); }
+.card { background: var(--card); border-radius: 14px; padding: 16px; margin-top: 16px; }
+label { display: block; margin-bottom: 12px; font-size: 14px; color: var(--hint); }
+select, input { display: block; width: 100%; margin-top: 4px; padding: 10px; font-size: 16px; border-radius: 10px; border: 1px solid #ccc; background: var(--bg); color: var(--text); }
+button { width: 100%; padding: 12px; font-size: 16px; border: 0; border-radius: 10px; background: var(--button); color: var(--button-text); }
