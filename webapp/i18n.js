@@ -243,3 +243,38 @@ Object.assign(window.I18N.kk, {
   st_chain_recite: "{from} – {key} аяттарды бірге қарамай, жатқа {n} рет айтыңыз.",
   st_chain_listen: "{from} – {key} аяттарды бірге {n} рет тыңдаңыз.",
 });
+
+Object.assign(window.I18N.ru, {
+  students: "Ученики",
+  yourId: "Ваш Telegram ID: {id}",
+  stuPosition: "стр. {page}, шаг {i} из {n}",
+  stuActive: "Последняя активность: {day} · с нами с {since}",
+  stuNow: "Сейчас учит:",
+  stuLearned: "Выучил в приложении (стр.):",
+  stuKnown: "Знал до приложения (стр.):",
+  stuCheckins: "Опрос перед уроком (сколько раз повторил):",
+  stuReviews: "Повторения (последние):",
+  stuDay: "День",
+  stuYesterday: "Вчерашнее",
+  stuOld: "Старое",
+  stuPage: "Стр.",
+  stuRating: "Оценка",
+  stuNone: "пока нет",
+});
+Object.assign(window.I18N.kk, {
+  students: "Шәкірттер",
+  yourId: "Сіздің Telegram ID: {id}",
+  stuPosition: "{page}-бет, {n} қадамның {i}-сі",
+  stuActive: "Соңғы белсенділік: {day} · {since} бастап бізбен",
+  stuNow: "Қазір жаттап жатыр:",
+  stuLearned: "Қосымшада жаттады (бет):",
+  stuKnown: "Қосымшаға дейін білген (бет):",
+  stuCheckins: "Сабақ алдындағы сауалнама (неше рет қайталады):",
+  stuReviews: "Қайталаулар (соңғы):",
+  stuDay: "Күн",
+  stuYesterday: "Кешегі",
+  stuOld: "Ескі",
+  stuPage: "Бет",
+  stuRating: "Баға",
+  stuNone: "әзірге жоқ",
+});

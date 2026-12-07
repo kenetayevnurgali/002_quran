@@ -31,6 +31,9 @@ async function fakeFetch(url, opts = {}) {
   if (url.endsWith("/api/progress") && method === "GET") return ok(server.progress);
   if (url.endsWith("/api/me") && method === "PATCH") { Object.assign(server.profile, body); return ok(server.profile); }
   if (url.endsWith("/api/today")) return ok(todayPlan());
+  if (url.endsWith("/api/admin/users")) return ok([{ id: 5, first_name: "Друг", username: "drug", created_at: "2026-12-07T10:00:00Z",
+    last_seen_at: "2026-12-07T12:00:00Z", last_active_date: "2026-12-07", start_page: 8, known_pages: [2, 3, 4, 5, 7],
+    learned_pages: [], learning: [{ page: 8, step: 1 }], checkins: [{ day: "2026-12-07", yesterday: "1-5", old: "0" }], reviews: [] }]);
   if (url.endsWith("/api/checkin")) { server.checkins.push(body); return ok({ ok: true, review_first: body.yesterday === "0" || body.old === "0" }); }
   const rv = url.match(/\/api\/review\/(\d+)$/);
   if (rv) { server.reviews.push({ page: +rv[1], ...body }); return ok({ page: +rv[1], strength: "strong" }); }
@@ -155,4 +158,17 @@ test("my pages: fix the known pages, mark and unmark a page, go back, change tex
   win.document.querySelector('.ayahbtn[data-key="2:50"]').click(); await tick();
   assert.match(win.document.querySelector(".instruction").textContent, /аят 2:50/);
   assert.ok(win.document.querySelector('.ayahbtn.on[data-key="2:50"]'));
+});
+
+test("students screen for the admin", async () => {
+  server.profile.is_admin = true;
+  win.document.querySelector('[data-back]') && win.document.querySelector('[data-back]').click();
+  await tick(); await tick();
+  await click("students");
+  for (let k = 0; k < 10 && !text().includes("Друг"); k++) await tick();
+  assert.match(text(), /Ученики \(1\)/);
+  assert.match(text(), /@drug/);
+  assert.match(text(), /2–5, 7/);
+  assert.match(text(), /стр\. 8, шаг 2 из 15 · Расскажите аят 2:49/);
+  assert.match(text(), /1-5/);
 });

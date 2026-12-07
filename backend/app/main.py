@@ -1,6 +1,6 @@
 import logging
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
@@ -32,6 +32,7 @@ class Profile(BaseModel):
     remind_hour: int
     tz_offset_minutes: int
     reminders_on: bool
+    is_admin: bool = False
 
 
 class ProfileUpdate(BaseModel):
@@ -81,7 +82,7 @@ def to_state(p: PageProgress) -> PageState:
     return PageState(page=p.page, status=p.status, step=p.step, known_before=p.known_before)
 
 
-def to_profile(user: User) -> Profile:
+def to_profile(user: User, admin_ids: tuple[int, ...] = ()) -> Profile:
     return Profile(
         id=user.id,
         first_name=user.first_name,
@@ -93,6 +94,7 @@ def to_profile(user: User) -> Profile:
         remind_hour=user.remind_hour,
         tz_offset_minutes=user.tz_offset_minutes,
         reminders_on=user.reminders_on,
+        is_admin=user.id in admin_ids,
     )
 
 
@@ -184,11 +186,11 @@ def create_app(settings: Settings | None = None, telegram: TelegramClient | None
 
     @app.post("/api/auth", response_model=Profile)
     async def auth(user: Annotated[User, Depends(current_user)]):
-        return to_profile(user)
+        return to_profile(user, settings.admin_ids)
 
     @app.get("/api/me", response_model=Profile)
     async def me(user: Annotated[User, Depends(current_user)]):
-        return to_profile(user)
+        return to_profile(user, settings.admin_ids)
 
     @app.patch("/api/me", response_model=Profile)
     async def update_me(
@@ -214,7 +216,7 @@ def create_app(settings: Settings | None = None, telegram: TelegramClient | None
                 setattr(user, name, value)
         s.add(user)
         await s.commit()
-        return to_profile(user)
+        return to_profile(user, settings.admin_ids)
 
     @app.get("/api/progress", response_model=list[PageState])
     async def progress(
@@ -249,6 +251,44 @@ def create_app(settings: Settings | None = None, telegram: TelegramClient | None
         s.add(user)
         await s.commit()
         return to_state(row)
+
+    @app.get("/api/admin/users")
+    async def admin_users(
+        user: Annotated[User, Depends(current_user)],
+        s: Annotated[AsyncSession, Depends(session)],
+    ):
+        """Progress of every student. Only for Telegram ids listed in ADMIN_IDS (checked on the server)."""
+        if user.id not in settings.admin_ids:
+            raise HTTPException(403, "not an admin")
+        users = list(await s.scalars(select(User).order_by(User.last_seen_at.desc())))
+        pages = list(await s.scalars(select(PageProgress)))
+        checkins = list(await s.scalars(select(CheckIn).order_by(CheckIn.day.desc())))
+        since = datetime.now(timezone.utc).date() - timedelta(days=14)
+        reviews = list(await s.scalars(select(ReviewLog).where(ReviewLog.day >= since).order_by(ReviewLog.created_at.desc())))
+        out = []
+        for u in users:
+            mine = [p for p in pages if p.user_id == u.id]
+            learned = sorted(p.page for p in mine if p.status == "learned" and not p.known_before)
+            known = sorted(p.page for p in mine if p.known_before)
+            learning = sorted(((p.page, p.step, p.updated_at) for p in mine if p.status == "learning"), key=lambda x: x[2], reverse=True)
+            out.append({
+                "id": u.id,
+                "first_name": u.first_name,
+                "username": u.username,
+                "language": u.language,
+                "created_at": u.created_at.isoformat() if u.created_at else None,
+                "last_seen_at": u.last_seen_at.isoformat() if u.last_seen_at else None,
+                "last_active_date": u.last_active_date.isoformat() if u.last_active_date else None,
+                "start_page": u.start_page,
+                "known_pages": known,
+                "learned_pages": learned,
+                "learning": [{"page": p, "step": st} for p, st, _ in learning],
+                "checkins": [{"day": c.day.isoformat(), "yesterday": c.yesterday, "old": c.old}
+                             for c in checkins if c.user_id == u.id][:7],
+                "reviews": [{"day": r.day.isoformat(), "page": r.page, "rating": r.rating, "repeats": r.repeats}
+                            for r in reviews if r.user_id == u.id][:20],
+            })
+        return out
 
     @app.delete("/api/progress/{page}")
     async def reset_page(
@@ -288,7 +328,7 @@ def create_app(settings: Settings | None = None, telegram: TelegramClient | None
         user.start_page = body.start_page
         s.add(user)
         await s.commit()
-        return to_profile(user)
+        return to_profile(user, settings.admin_ids)
 
     async def page_infos(s: AsyncSession, user: User) -> dict[int, PageProgress]:
         rows = await s.scalars(

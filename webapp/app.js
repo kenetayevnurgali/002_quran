@@ -66,6 +66,7 @@
       ${lessonButton()}
       <button id="read" class="secondary">${esc(t("freeRead"))} · ${esc(t("surah", { name: SURAH.name[lang] }))}</button>
       <button id="mypages" class="secondary">${esc(t("myPages"))}</button>
+      ${profile.is_admin ? `<button id="students" class="secondary">${esc(t("students"))}</button>` : ""}
       <section class="card">
         <h2>${esc(t("settings"))}</h2>
         <label>${esc(t("language"))}
@@ -93,6 +94,7 @@
         </label>
         <label class="check"><input id="reminders_on" type="checkbox" ${profile.reminders_on ? "checked" : ""}> ${esc(t("remindersOn"))}</label>
         <button id="save">${esc(t("save"))}</button>
+        <p class="hint">${esc(t("yourId", { id: profile.id }))}</p>
         <p class="muted" id="note">${note ? esc(note) : ""}</p>
       </section>`;
     bindHome();
@@ -103,6 +105,8 @@
     const lb = document.getElementById("lesson");
     if (lb) lb.onclick = () => openLesson(currentLessonPage());
     document.getElementById("mypages").onclick = () => renderPages();
+    const sb = document.getElementById("students");
+    if (sb) sb.onclick = () => openStudents();
   }
 
   // ---------- Back navigation ----------
@@ -158,6 +162,65 @@
       applyFont();
     }
   });
+
+  // ---------- Students (only for ids in ADMIN_IDS; the server checks it) ----------
+  function pageRanges(pages) {
+    const out = [];
+    for (let i = 0; i < pages.length; i++) {
+      let j = i;
+      while (j + 1 < pages.length && pages[j + 1] === pages[j] + 1) j++;
+      out.push(i === j ? String(pages[i]) : pages[i] + "–" + pages[j]);
+      i = j;
+    }
+    return out.join(", ") || "—";
+  }
+
+  // "Page 9: step 12 of 48 · Расскажите аят 2:59 …" (the step text is rebuilt from the page's ayahs).
+  async function positionText(item) {
+    try {
+      const verses = await Q.fetchPage(item.page, null, window.localStorage);
+      const steps = window.Method.buildSteps(verses, 5);
+      const step = steps[Math.min(item.step, steps.length - 1)];
+      return t("stuPosition", { page: item.page, i: item.step + 1, n: steps.length }) + " · " + stepText(step);
+    } catch (e) {
+      return t("stuPosition", { page: item.page, i: item.step + 1, n: "?" });
+    }
+  }
+
+  async function openStudents() {
+    stopAudio();
+    view.name = "students";
+    tg.BackButton && tg.BackButton.show();
+    root.innerHTML = `${backBar()}<p class="muted">${esc(t("loading"))}</p>`;
+    let rows;
+    try { rows = await api("GET", "/api/admin/users"); } catch (e) {
+      root.innerHTML = `${backBar()}<p class="muted">${esc(t("error"))}</p>`;
+      return;
+    }
+    const day = (iso) => (iso ? iso.slice(0, 10) : "—");
+    const ratingName = { easy: t("rateEasy"), errors: t("rateErrors"), forgot: t("rateForgot") };
+    const cards = await Promise.all(rows.map(async (u) => {
+      const positions = await Promise.all(u.learning.slice(0, 3).map(positionText));
+      const checkins = u.checkins.length
+        ? `<table class="tbl"><tr><th>${esc(t("stuDay"))}</th><th>${esc(t("stuYesterday"))}</th><th>${esc(t("stuOld"))}</th></tr>${
+          u.checkins.map((c) => `<tr><td>${esc(c.day)}</td><td>${esc(c.yesterday)}</td><td>${esc(c.old)}</td></tr>`).join("")}</table>`
+        : `<p class="muted">${esc(t("stuNone"))}</p>`;
+      const reviews = u.reviews.length
+        ? `<table class="tbl"><tr><th>${esc(t("stuDay"))}</th><th>${esc(t("stuPage"))}</th><th>${esc(t("stuRating"))}</th></tr>${
+          u.reviews.slice(0, 7).map((r) => `<tr><td>${esc(r.day)}</td><td>${r.page}</td><td>${esc(ratingName[r.rating] || r.rating)}</td></tr>`).join("")}</table>`
+        : `<p class="muted">${esc(t("stuNone"))}</p>`;
+      return `<section class="card">
+        <h2>${esc(u.first_name || "—")}${u.username ? ` <span class="muted">@${esc(u.username)}</span>` : ""}</h2>
+        <p class="hint">${esc(t("stuActive", { day: day(u.last_active_date || u.last_seen_at), since: day(u.created_at) }))}</p>
+        <p><b>${esc(t("stuNow"))}</b> ${positions.length ? positions.map(esc).join("<br>") : esc(t("stuNone"))}</p>
+        <p><b>${esc(t("stuLearned"))}</b> ${esc(pageRanges(u.learned_pages))}</p>
+        <p><b>${esc(t("stuKnown"))}</b> ${esc(pageRanges(u.known_pages))}</p>
+        <p><b>${esc(t("stuCheckins"))}</b></p>${checkins}
+        <p><b>${esc(t("stuReviews"))}</b></p>${reviews}
+      </section>`;
+    }));
+    root.innerHTML = `${backBar()}<h1>${esc(t("students"))} (${rows.length})</h1>${cards.join("")}`;
+  }
 
   // ---------- My pages: fix mistakes, pick any page ----------
   function renderPages(selected, note) {

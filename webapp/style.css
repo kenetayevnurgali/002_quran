@@ -74,3 +74,6 @@ button.back { width: auto; background: transparent; color: var(--button); paddin
 .ayahbtn { width: auto; min-width: 44px; min-height: 40px; padding: 6px 10px; background: transparent; color: var(--button); border: 1px solid var(--button); }
 .ayahbtn.on { background: var(--button); color: var(--button-text); }
 .plain .arabic, .plain .mushaf { font-family: "Amiri Quran", serif; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 8px; }
+.tbl th, .tbl td { text-align: left; padding: 4px 6px; border-bottom: 1px solid rgba(127,127,127,.25); }
+.tbl th { color: var(--hint); font-weight: 600; }

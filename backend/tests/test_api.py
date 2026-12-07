@@ -28,6 +28,7 @@ async def ctx(tmp_path):
         auth_max_age=86400,
         public_url="",
         cron_secret="cronkey",
+        admin_ids=(99,),
     )
     tg = FakeTelegram()
     app = create_app(settings, telegram=tg)
@@ -53,7 +54,7 @@ async def test_first_login_creates_user(ctx):
     assert r.json() == {
         "id": 7, "first_name": "Нургали", "language": "ru",
         "reciter": "ayyub", "repeats": 5, "start_page": None,
-        "old_pages_per_day": 2, "remind_hour": 20, "tz_offset_minutes": 300, "reminders_on": True,
+        "old_pages_per_day": 2, "remind_hour": 20, "tz_offset_minutes": 300, "reminders_on": True, "is_admin": False,
     }
 
 
@@ -223,3 +224,21 @@ async def test_onboarding_can_be_corrected_and_pages_reset(ctx):
     await client.delete("/api/progress/10", headers=h)
     pages = {p["page"] for p in (await client.get("/api/progress", headers=h)).json()}
     assert pages == {2, 3}
+
+
+async def test_admin_students_only_for_admin_ids(ctx):
+    client, _ = ctx
+    h = auth()
+    await client.post("/api/auth", headers=h)
+    await client.post("/api/onboarding", json={"known_pages": [2, 3], "start_page": 4}, headers=h)
+    await client.put("/api/progress/4", json={"step": 7}, headers=h)
+    await client.post("/api/checkin", json={"yesterday": "1-5", "old": "5-10"}, headers=h)
+    assert (await client.get("/api/admin/users", headers=h)).status_code == 403
+    admin = auth({"id": 99, "first_name": "Admin"})
+    r = await client.post("/api/auth", headers=admin)
+    assert r.json()["is_admin"] is True
+    rows = (await client.get("/api/admin/users", headers=admin)).json()
+    student = next(x for x in rows if x["id"] == 7)
+    assert student["known_pages"] == [2, 3]
+    assert student["learning"] == [{"page": 4, "step": 7}]
+    assert student["checkins"][0]["yesterday"] == "1-5"

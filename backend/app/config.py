@@ -64,6 +64,10 @@ class Settings:
     )
     # Secret for the hourly reminder call (cron-job.org): /api/cron/remind?key=...
     cron_secret: str = field(default_factory=lambda: os.getenv("CRON_SECRET", ""))
+    # Telegram user ids that may open the "Students" screen, comma separated (ADMIN_IDS=123,456).
+    admin_ids: tuple[int, ...] = field(
+        default_factory=lambda: tuple(int(x) for x in os.getenv("ADMIN_IDS", "").replace(" ", "").split(",") if x.isdigit())
+    )
     # How long a Telegram login stays valid, in seconds.
     auth_max_age: int = field(default_factory=lambda: int(os.getenv("AUTH_MAX_AGE", "86400")))
 
