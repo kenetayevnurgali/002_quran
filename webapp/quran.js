@@ -76,7 +76,7 @@
 
   // Splits an ayah longer than `maxWholeLines` lines into parts of about `targetLines` lines, cutting only after
   // a word that carries an allowed waqf mark. Short ayahs stay whole.
-  function splitVerse(verse, targetLines = 2, maxWholeLines = 3) {
+  function splitVerse(verse, targetLines = 2, maxWholeLines = 4) {
     const words = verse.words.filter((w) => !w.end);
     if (lineCount(words) <= maxWholeLines) return [words];
     const parts = [];

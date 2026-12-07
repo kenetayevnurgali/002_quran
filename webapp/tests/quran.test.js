@@ -80,3 +80,9 @@ test("mushaf-font text: bundled KFGQPC text wins, then text_qpc_hafs, else plain
   assert.deepStrictEqual(mismatch.words.map((w) => w.text), ["وَإِذۡ", "قُلْنَا", "٥٨"]);
   assert.strictEqual(mismatch.plain, true);
 });
+
+test("an ayah of up to 4 mushaf lines stays whole (like 2:60)", () => {
+  const words = [w("a", 1), w("b ۖ", 1), w("c", 2), w("d ۚ", 2), w("e", 3), w("f ۖ", 3), w("g", 4), w("h", 4)];
+  assert.strictEqual(Q.splitVerse({ key: "2:60", words }).length, 1);
+  assert.ok(Q.splitVerse({ key: "x", words: words.concat([w("i", 5), w("j", 5), w("k", 5)]) }).length > 1);
+});
