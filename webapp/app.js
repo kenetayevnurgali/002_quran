@@ -86,12 +86,18 @@
           <select id="remind_hour">${Array.from({ length: 24 }, (_, h) =>
             `<option value="${h}" ${h === profile.remind_hour ? "selected" : ""}>${String(h).padStart(2, "0")}:00</option>`).join("")}</select>
         </label>
+        <label>${esc(t("theme"))}
+          <select id="theme">
+            ${["auto", "light", "dark"].map((v) => `<option value="${v}" ${v === theme ? "selected" : ""}>${esc(t("theme_" + v))}</option>`).join("")}
+          </select>
+        </label>
         <label class="check"><input id="reminders_on" type="checkbox" ${profile.reminders_on ? "checked" : ""}> ${esc(t("remindersOn"))}</label>
         <button id="save">${esc(t("save"))}</button>
         <p class="muted" id="note">${note ? esc(note) : ""}</p>
       </section>`;
     bindHome();
     document.getElementById("language").onchange = (e) => { lang = e.target.value; save(); };
+    document.getElementById("theme").onchange = (e) => { theme = e.target.value; localStorage.setItem("theme", theme); applyTheme(); };
     document.getElementById("save").onclick = save;
     document.getElementById("read").onclick = () => openPage(currentLessonPage() || clampPage(profile.start_page));
     const lb = document.getElementById("lesson");
@@ -109,6 +115,19 @@
         <button class="small secondary" data-font="1" aria-label="${esc(t("fontBigger"))}">A+</button>
       </span>
     </div>`;
+  }
+
+  // Colour theme, remembered on this device: auto (as in Telegram), light or dark.
+  let theme = localStorage.getItem("theme") || "auto";
+  function applyTheme() {
+    const el = document.documentElement;
+    if (theme === "auto") el.removeAttribute("data-theme");
+    else el.setAttribute("data-theme", theme);
+    const bg = getComputedStyle(el).getPropertyValue("--bg").trim();
+    try {
+      if (tg.setBackgroundColor && bg) tg.setBackgroundColor(theme === "auto" ? "bg_color" : bg);
+      if (tg.setHeaderColor && bg) tg.setHeaderColor(theme === "auto" ? "bg_color" : bg);
+    } catch (e) { /* older Telegram: colours inside the app still change */ }
   }
 
   // Arabic text size, remembered on this device.
@@ -698,6 +717,7 @@
     tg.ready();
     tg.expand();
     applyFont();
+    applyTheme();
     if (tg.BackButton) {
       tg.BackButton.onClick(() => goHome());
     }

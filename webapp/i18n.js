@@ -229,3 +229,6 @@ Object.assign(window.I18N.kk, {
   pickAyah: "Осы беттің аяттары (өту үшін басыңыз):",
   ayahN: "{key} аят",
 });
+
+Object.assign(window.I18N.ru, { theme: "Оформление", theme_auto: "Как в Telegram", theme_light: "Светлое", theme_dark: "Тёмное" });
+Object.assign(window.I18N.kk, { theme: "Безендіру", theme_auto: "Telegram сияқты", theme_light: "Ашық", theme_dark: "Қараңғы" });

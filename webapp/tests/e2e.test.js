@@ -138,6 +138,15 @@ test("my pages: fix the known pages, mark and unmark a page, go back, change tex
   await click("pg_reset");
   assert.ok(!server.progress.some((p) => p.page === 12));
   win.document.querySelector('[data-font="1"]').click(); await tick();
+  // theme setting lives on the home screen
+  win.document.querySelector('[data-back]').click(); await tick(); await tick();
+  const th = $("theme"); th.value = "dark"; th.dispatchEvent(new win.Event("change")); await tick();
+  assert.strictEqual(win.document.documentElement.getAttribute("data-theme"), "dark");
+  assert.strictEqual(win.localStorage.getItem("theme"), "dark");
+  th.value = "auto"; th.dispatchEvent(new win.Event("change")); await tick();
+  assert.ok(!win.document.documentElement.hasAttribute("data-theme"));
+  await click("mypages");
+  win.document.querySelector('.mypages [data-p="12"]').click(); await tick();
   assert.strictEqual(win.localStorage.getItem("fontStep"), "3");
   await click("pg_learn");
   assert.strictEqual(server.profile.start_page, 12);
