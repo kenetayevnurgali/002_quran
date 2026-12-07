@@ -325,3 +325,5 @@ Object.assign(window.I18N.ru, { learnSurah: "Учить эту суру" });
 Object.assign(window.I18N.kk, { learnSurah: "Осы сүрені жаттау" });
 Object.assign(window.I18N.ru, { hint2s: "Подсказка на 2 секунды (осталось {k})" });
 Object.assign(window.I18N.kk, { hint2s: "2 секундтық көмек (қалды: {k})" });
+Object.assign(window.I18N.ru, { surahBaqarah: "Сура аль-Бакара", surahsJuz30: "Суры 30-го джуза" });
+Object.assign(window.I18N.kk, { surahBaqarah: "Бақара сүресі", surahsJuz30: "30-пара сүрелері" });

@@ -177,7 +177,8 @@ test("short surahs: list in either order, learn an-Nas as one unit, continue fro
   win.document.querySelector('[data-back]') && win.document.querySelector('[data-back]').click();
   await tick(); await tick();
   await click("surahs");
-  assert.match(text(), /2\. аль-Бакара/);
+  assert.match(text(), /Суры 30-го джуза/);
+  assert.ok(!/аль-Бакара/.test(text()), "al-Baqarah is not in the juz 30 list");
   const rows = () => [...win.document.querySelectorAll(".surahrow[data-unit]")].map((b) => b.dataset.unit);
   assert.strictEqual(rows()[0], "1078");
   const sel = $("su_order"); sel.value = "backward"; sel.dispatchEvent(new win.Event("change")); await tick();

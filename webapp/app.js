@@ -64,9 +64,9 @@
       ${reviewCard()}
       ${today && !today.review_done && (today.fresh.length + today.old.length) ? `<p class="hint">${esc(t("reviewFirstHint"))}</p>` : ""}
       ${lessonButton()}
-      <button id="read" class="secondary">${esc(t("freeRead"))} · ${esc(t("surah", { name: SURAH.name[lang] }))}</button>
+      <button id="read" class="secondary">${esc(t("surahBaqarah"))}</button>
       ${surahContinueButton()}
-      <button id="surahs" class="secondary">${esc(t("surahs"))}</button>
+      <button id="surahs" class="secondary">${esc(t("surahsJuz30"))}</button>
       <button id="mypages" class="secondary">${esc(t("myPages"))}</button>
       ${profile.is_admin ? `<button id="students" class="secondary">${esc(t("students"))}</button>` : ""}
       <section class="card">
@@ -293,9 +293,7 @@
         </div>
       </section>` : "";
     root.innerHTML = `${backBar()}
-      <h1>${esc(t("surahs"))}</h1>
-      <button id="su_baqarah" class="surahrow ${progress.some((p) => !Q.isSurahUnit(p.page)) ? "learning" : ""}">
-        <span>2. ${esc(SURAH.name[lang])}</span><span class="muted">${esc(t("byPages", { a: SURAH.firstPage, b: SURAH.lastPage }))}</span></button>
+      <h1>${esc(t("surahsJuz30"))}</h1>
       <label>${esc(t("surahOrder"))}
         <select id="su_order">
           <option value="forward" ${surahOrder === "forward" ? "selected" : ""}>${esc(t("orderForward"))}</option>
@@ -305,7 +303,6 @@
       ${actions}
       <div class="surahlist">${rows}</div>
       <p class="muted" id="note">${note ? esc(note) : ""}</p>`;
-    document.getElementById("su_baqarah").onclick = () => renderPages();
     document.getElementById("su_order").onchange = (e) => { surahOrder = e.target.value; localStorage.setItem("surahOrder", surahOrder); renderSurahs(selected); };
     root.querySelectorAll(".surahrow[data-unit]").forEach((b) => { b.onclick = () => { renderSurahs(parseInt(b.dataset.unit, 10)); try { window.scrollTo(0, 0); } catch (e) { /* not in tests */ } }; });
     if (!selected) return;
