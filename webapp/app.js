@@ -8,6 +8,8 @@
   let lang = "ru";
   let view = { name: "home", page: SURAH.firstPage, verses: [], selected: null };
   let playback = null; // { key, i, n }
+  let progress = []; // [{page, status, step, known_before}]
+  let lesson = null; // { page, verses, steps, index, count, peek, listened }
 
   const t = (key, vars) => {
     let s = (window.I18N[lang] || window.I18N.ru)[key] || key;
@@ -36,7 +38,8 @@
     root.innerHTML = `
       <h1>${esc(t("greeting", { name: profile.first_name }))}</h1>
       <p class="principle">${esc(t("principle"))}</p>
-      <button id="read">${esc(t("read"))} · ${esc(t("surah", { name: SURAH.name[lang] }))}</button>
+      ${lessonButton()}
+      <button id="read" class="secondary">${esc(t("freeRead"))} · ${esc(t("surah", { name: SURAH.name[lang] }))}</button>
       <section class="card">
         <h2>${esc(t("settings"))}</h2>
         <label>${esc(t("language"))}
@@ -55,7 +58,9 @@
       </section>`;
     document.getElementById("language").onchange = (e) => { lang = e.target.value; save(); };
     document.getElementById("save").onclick = save;
-    document.getElementById("read").onclick = () => openPage(clampPage(profile.start_page));
+    document.getElementById("read").onclick = () => openPage(currentLessonPage() || clampPage(profile.start_page));
+    const lb = document.getElementById("lesson");
+    if (lb) lb.onclick = () => openLesson(currentLessonPage());
   }
 
   async function save() {
@@ -194,6 +199,210 @@
     if (refresh) refreshPanel();
   }
 
+  // ---------- Onboarding ----------
+  function renderOnboarding() {
+    document.documentElement.lang = lang;
+    root.innerHTML = `
+      <h1>${esc(t("greeting", { name: profile.first_name }))}</h1>
+      <p class="principle">${esc(t("principle"))}</p>
+      <section class="card">
+        <h2>${esc(t("onbTitle"))}</h2>
+        <p>${esc(t("onbText"))}</p>
+        <label>${esc(t("onbKnown"))}
+          <input id="known" type="number" min="1" max="${SURAH.lastPage}" inputmode="numeric" value="1">
+        </label>
+        <button id="go">${esc(t("onbStart"))}</button>
+        <p class="muted" id="note"></p>
+      </section>`;
+    document.getElementById("go").onclick = async () => {
+      const last = Math.min(SURAH.lastPage, Math.max(1, parseInt(document.getElementById("known").value, 10) || 1));
+      const known = [];
+      for (let p = SURAH.firstPage; p <= last; p++) known.push(p);
+      const start = Math.min(SURAH.lastPage, Math.max(SURAH.firstPage, last + 1));
+      try {
+        profile = await api("POST", "/api/onboarding", { known_pages: known, start_page: start });
+        progress = await api("GET", "/api/progress");
+        renderHome();
+      } catch (e) {
+        document.getElementById("note").textContent = t("error");
+      }
+    };
+  }
+
+  // ---------- Lesson (the "Five" method) ----------
+  const pageState = (page) => progress.find((p) => p.page === page);
+
+  // First page from the start page on that is not learned yet.
+  function currentLessonPage() {
+    for (let p = clampPage(profile.start_page); p <= SURAH.lastPage; p++) {
+      const st = pageState(p);
+      if (!st || st.status !== "learned") return p;
+    }
+    return null;
+  }
+
+  function lessonButton() {
+    const page = currentLessonPage();
+    if (!page) return `<p class="principle">${esc(t("allDone"))}</p>`;
+    const st = pageState(page);
+    const label = st && st.step > 0
+      ? t("continueLesson", { page, step: st.step + 1 })
+      : t("startLesson", { page });
+    return `<button id="lesson">${esc(label)}</button>`;
+  }
+
+  async function openLesson(page) {
+    if (!page) return;
+    stopAudio();
+    view.name = "lesson";
+    tg.BackButton && tg.BackButton.show();
+    root.innerHTML = `<p class="muted">${esc(t("loading"))}</p>`;
+    try {
+      const verses = await Q.fetchPage(page, null, window.localStorage);
+      const steps = window.Method.buildSteps(verses, profile.repeats || 5);
+      const st = pageState(page);
+      const index = Math.min(st ? st.step : 0, steps.length - 1);
+      lesson = { page, verses, steps, index, count: 0, peek: false, listened: false };
+      renderLesson();
+    } catch (e) {
+      root.innerHTML = `<p class="muted">${esc(t("textError"))}</p>`;
+    }
+  }
+
+  function stepText(step) {
+    const n = step.count;
+    if (step.kind === "read" && step.scope === "page") return t("st_read_page", { n });
+    if (step.kind === "read" && step.scope === "half") return t("st_read_half", { h: step.half, n });
+    if (step.kind === "listen" && step.scope === "half") return t("st_listen_half", { h: step.half, n });
+    const u = step.unit;
+    if (step.kind === "read") return u.part ? t("st_read_part", { p: u.part, pp: u.parts, key: u.key, n }) : t("st_read_unit", { key: u.key, n });
+    if (step.kind === "listen") return t("st_listen_unit", { key: u.key, n });
+    if (step.kind === "recite") return u.part ? t("st_recite_part", { p: u.part, pp: u.parts, key: u.key }) : t("st_recite_unit", { key: u.key });
+    return t("st_chain", { key: step.to.key, n });
+  }
+
+  function stepTextHtml(step) {
+    if (step.scope === "page" || step.scope === "half") {
+      const keys = new Set(step.keys);
+      const verses = lesson.verses.filter((v) => keys.has(v.key));
+      const lines = Q.pageLines(verses)
+        .map((l) => `<div class="line">${l.items.map((w) => `<span class="w ${w.end ? "end" : ""}">${esc(w.text)}</span>`).join(" ")}</div>`)
+        .join("");
+      return `<div class="mushaf" dir="rtl" lang="ar">${lines}</div>`;
+    }
+    const text = step.kind === "chain" ? step.text : step.unit.text;
+    const hidden = (step.kind === "recite" || step.kind === "chain") && !lesson.peek;
+    if (hidden) return `<div class="hidden-text">…</div>`;
+    return `<div class="arabic" dir="rtl" lang="ar">${esc(text)}</div>`;
+  }
+
+  function renderLesson(note) {
+    const step = lesson.steps[lesson.index];
+    const n = step.count;
+    let actions = "";
+    if (step.kind === "read" || step.kind === "chain") {
+      const label = step.kind === "read" ? "readCount" : "recitedCount";
+      actions = lesson.count < n
+        ? `<button id="count">${esc(t(label, { k: lesson.count, n }))}</button>`
+        : `<button id="next">${esc(t("next"))}</button>`;
+      if (step.kind === "chain") actions += `<button id="peek" class="secondary">${esc(lesson.peek ? t("hide") : t("peek"))}</button>`;
+    } else if (step.kind === "listen") {
+      const playing = playback && playback.lesson;
+      actions = `<button id="play">${esc(playing ? t("stop") : t("play") + " ×" + n)}</button>`;
+      if (lesson.listened) actions += `<button id="next">${esc(t("next"))}</button>`;
+    } else if (step.kind === "recite") {
+      actions = `<button id="got">${esc(t("gotIt"))}</button>
+        <button id="miss" class="secondary">${esc(t("mistake"))}</button>
+        <button id="peek" class="secondary">${esc(lesson.peek ? t("hide") : t("peek"))}</button>`;
+    }
+    const pct = Math.round((lesson.index / lesson.steps.length) * 100);
+    root.innerHTML = `
+      <div class="pager"><span>${esc(t("page", { n: lesson.page }))}</span>
+        <span class="muted">${esc(t("stepOf", { i: lesson.index + 1, n: lesson.steps.length }))}</span></div>
+      <div class="bar"><div style="width:${pct}%"></div></div>
+      <p class="instruction">${esc(stepText(step))}</p>
+      ${stepTextHtml(step)}
+      <div class="actions">${actions}</div>
+      <p class="muted center" id="status">${note ? esc(note) : ""}</p>`;
+    fitMushaf();
+    const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+    on("count", () => { lesson.count += 1; tg.HapticFeedback && tg.HapticFeedback.impactOccurred("light"); renderLesson(); });
+    on("next", () => advance());
+    on("peek", () => { lesson.peek = !lesson.peek; renderLesson(); });
+    on("got", () => advance());
+    on("miss", () => {
+      // Back to reading this part again.
+      const back = lesson.steps.findIndex((s, i) => i < lesson.index && s.kind === "read" && s.scope === "unit" && s.index === step.index);
+      goTo(back >= 0 ? back : lesson.index);
+    });
+    on("play", () => (playback ? stopAudio() || renderLesson() : playLesson(step)));
+  }
+
+  function goTo(index) {
+    stopAudio();
+    lesson.index = index;
+    lesson.count = 0;
+    lesson.peek = false;
+    lesson.listened = false;
+    saveStep("learning");
+    renderLesson();
+  }
+
+  async function saveStep(status) {
+    const body = { step: lesson.index, status };
+    const local = pageState(lesson.page);
+    if (local) Object.assign(local, body);
+    else progress.push({ page: lesson.page, known_before: false, ...body });
+    try {
+      await api("PUT", "/api/progress/" + lesson.page, body);
+    } catch (e) {
+      const el = document.getElementById("status");
+      if (el) el.textContent = t("saveError");
+    }
+  }
+
+  function advance() {
+    if (lesson.index + 1 < lesson.steps.length) return goTo(lesson.index + 1);
+    stopAudio();
+    saveStep("learned");
+    tg.HapticFeedback && tg.HapticFeedback.notificationOccurred("success");
+    root.innerHTML = `
+      <section class="card center">
+        <h2>${esc(t("pageLearned", { page: lesson.page }))}</h2>
+        <button id="home">${esc(t("toHome"))}</button>
+      </section>`;
+    document.getElementById("home").onclick = () => { tg.BackButton && tg.BackButton.hide(); renderHome(); };
+  }
+
+  // Plays the step's ayahs in order, the whole sequence `count` times.
+  function playLesson(step) {
+    const queue = [];
+    for (let r = 0; r < step.count; r++) for (const k of step.keys) queue.push(k);
+    let i = 0;
+    playback = { lesson: true };
+    const status = () => {
+      const el = document.getElementById("status");
+      if (el) el.textContent = t("playing", { i: Math.floor(i / step.keys.length) + 1, n: step.count });
+    };
+    const playNext = () => {
+      if (!playback) return;
+      if (i >= queue.length) {
+        playback = null;
+        lesson.listened = true;
+        renderLesson(t("done", { n: step.count }));
+        return;
+      }
+      audio.src = Q.audioUrl(queue[i], profile.reciter);
+      status();
+      audio.play().catch(onError);
+    };
+    const onError = () => { playback = null; lesson.listened = true; renderLesson(t("error")); };
+    audio.onended = () => { i += 1; playNext(); };
+    audio.onerror = onError;
+    renderLesson();
+    playNext();
+  }
+
   // ---------- Start ----------
   async function start() {
     if (!tg || !tg.initData) {
@@ -203,14 +412,16 @@
     tg.ready();
     tg.expand();
     if (tg.BackButton) {
-      tg.BackButton.onClick(() => { stopAudio(); tg.BackButton.hide(); view.name = "home"; renderHome(); });
+      tg.BackButton.onClick(() => { stopAudio(); tg.BackButton.hide(); view.name = "home"; lesson = null; renderHome(); });
     }
     lang = (tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code || "").startsWith("kk") ? "kk" : "ru";
     root.innerHTML = `<p class="muted">${esc(t("loading"))}</p>`;
     try {
       profile = await api("POST", "/api/auth");
       lang = profile.language;
-      renderHome();
+      progress = await api("GET", "/api/progress");
+      if (!profile.start_page) renderOnboarding();
+      else renderHome();
     } catch (e) {
       root.innerHTML = `<p class="muted">${esc(t("error"))}</p>`;
     }

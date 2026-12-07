@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import BigInteger, DateTime, Integer, String
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -27,3 +27,21 @@ class User(Base):
     start_page: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class PageProgress(Base):
+    """One row per user and mushaf page."""
+
+    __tablename__ = "page_progress"
+
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    page: Mapped[int] = mapped_column(Integer, primary_key=True)
+    # "learning" while the lesson is in progress, "learned" when finished.
+    status: Mapped[str] = mapped_column(String(16), default="learning")
+    # Index of the next lesson step, so the person continues where they stopped.
+    step: Mapped[int] = mapped_column(Integer, default=0)
+    # True when the person marked the page as already known at sign-up.
+    known_before: Mapped[bool] = mapped_column(Boolean, default=False)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    learned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

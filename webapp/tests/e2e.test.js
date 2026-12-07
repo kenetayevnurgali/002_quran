@@ -1,0 +1,80 @@
+const test = require("node:test");
+const assert = require("node:assert");
+const { JSDOM } = require("jsdom");
+const fs = require("fs");
+const dir = require("path").join(__dirname, "..");
+const src = (f) => fs.readFileSync(dir + "/" + f, "utf8");
+
+const w = (text, line, type = "word") => ({ text_uthmani: text, line_number: line, char_type_name: type });
+const page8 = { verses: [
+  { verse_key: "2:49", verse_number: 49, words: [w("وَإِذْ", 1), w("نَجَّيْنَـٰكُم ۚ", 2), w("٤٩", 2, "end")] },
+  { verse_key: "2:50", verse_number: 50, words: [w("وَإِذْ", 9), w("فَرَقْنَا", 9), w("٥٠", 9, "end")] },
+]};
+
+const calls = [];
+let server = { profile: { id: 1, first_name: "Нургали", language: "ru", reciter: "ayyub", repeats: 2, start_page: null }, progress: [] };
+async function fakeFetch(url, opts = {}) {
+  const method = opts.method || "GET";
+  calls.push(method + " " + url.replace("https://api.test", ""));
+  const body = opts.body ? JSON.parse(opts.body) : null;
+  const ok = (j) => ({ ok: true, status: 200, json: async () => j, text: async () => JSON.stringify(j) });
+  if (url.includes("api.quran.com")) return ok(page8);
+  if (url.endsWith("/api/auth")) return ok(server.profile);
+  if (url.endsWith("/api/progress") && method === "GET") return ok(server.progress);
+  if (url.endsWith("/api/onboarding")) {
+    server.profile.start_page = body.start_page;
+    server.progress = body.known_pages.map((p) => ({ page: p, status: "learned", step: 0, known_before: true }));
+    return ok(server.profile);
+  }
+  const m = url.match(/\/api\/progress\/(\d+)$/);
+  if (m) {
+    const page = +m[1]; let row = server.progress.find((p) => p.page === page);
+    if (!row) { row = { page, known_before: false }; server.progress.push(row); }
+    Object.assign(row, body); return ok(row);
+  }
+  throw new Error("unexpected " + url);
+}
+
+const dom = new JSDOM(src("index.html").replace(/<script[^>]*src="[^"]*"><\/script>/g, "").replace(/<link[^>]*>/g, ""), { runScripts: "outside-only", url: "https://app.test/" });
+const win = dom.window;
+win.fetch = fakeFetch;
+win.APP_CONFIG = { API_URL: "https://api.test" };
+const played = [];
+win.Audio = class { play() { played.push(this.src); setTimeout(() => this.onended && this.onended(), 0); return Promise.resolve(); } pause() {} };
+win.Telegram = { WebApp: { initData: "x", initDataUnsafe: { user: { language_code: "ru" } }, ready() {}, expand() {},
+  BackButton: { show() {}, hide() {}, onClick() {} }, HapticFeedback: { impactOccurred() {}, notificationOccurred() {} } } };
+for (const f of ["i18n.js", "quran.js", "method.js", "app.js"]) win.eval(src(f));
+
+const tick = () => new Promise((r) => setTimeout(r, 5));
+const $ = (id) => win.document.getElementById(id);
+const text = () => win.document.getElementById("app").textContent.replace(/\s+/g, " ").trim();
+const click = async (id) => { if (!$(id)) throw new Error("no #" + id + " in: " + text().slice(0, 200)); $(id).click(); await tick(); await tick(); };
+
+test("onboarding, full lesson with a mistake, page saved as learned", async () => {
+  await tick(); await tick();
+  assert.ok(text().includes("С чего начнём?"));
+  $("known").value = "7"; await click("go");
+  assert.strictEqual(server.profile.start_page, 8);
+  assert.match(text(), /Учить страницу 8/);
+  await click("lesson");
+  const steps = [];
+  let missed = false;
+  for (let guard = 0; guard < 100; guard++) {
+    const ins = win.document.querySelector(".instruction");
+    if (!ins) break;
+    steps.push(ins.textContent);
+    if ($("count")) { while ($("count")) await click("count"); await click("next"); }
+    else if ($("play")) { await click("play"); for (let k = 0; k < 20 && !$("next"); k++) await tick(); await click("next"); }
+    else if ($("got")) {
+      if (!missed && steps[steps.length - 1].startsWith("Расскажите аят 2:50")) { missed = true; await click("miss"); }
+      else await click("got");
+    }
+  }
+  assert.strictEqual(steps[0], "Прочитайте всю страницу вслух 2 раз, внимательно глядя в текст.");
+  assert.strictEqual(steps.length, 15); // 12 steps + 3 repeated after the mistake
+  assert.match(steps[steps.length - 1], /до аята 2:50/);
+  assert.match(text(), /Страница 8 выучена/);
+  assert.strictEqual(played[0], "https://everyayah.com/data/Muhammad_Ayyoub_128kbps/002049.mp3");
+  const row = server.progress.find((p) => p.page === 8);
+  assert.strictEqual(row.status, "learned");
+});

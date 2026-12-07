@@ -31,3 +31,9 @@ button:disabled { opacity: .4; }
 .arabic { font-family: "Amiri Quran", serif; font-size: 26px; line-height: 2.2; text-align: right; }
 .part { border-bottom: 1px dashed #ccc; padding: 6px 0; margin-bottom: 8px; }
 .part:last-of-type { border-bottom: 0; }
+button.secondary { background: transparent; color: var(--button); border: 1px solid var(--button); margin-top: 8px; }
+.actions { margin-top: 16px; }
+.instruction { font-size: 17px; font-weight: 600; }
+.bar { height: 6px; background: var(--card); border-radius: 3px; overflow: hidden; margin-bottom: 8px; }
+.bar > div { height: 100%; background: var(--button); }
+.hidden-text { text-align: center; font-size: 32px; color: var(--hint); padding: 24px 0; }

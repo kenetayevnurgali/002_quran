@@ -6,12 +6,13 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .bot import HttpTelegramClient, TelegramClient, handle_update, pick_language
 from .config import Settings, get_settings
 from .db import Database
-from .models import LANGUAGES, RECITERS, User
+from .models import LANGUAGES, RECITERS, PageProgress, User
 from .telegram_auth import InitDataError, TelegramUser, validate_init_data
 
 
@@ -32,6 +33,27 @@ class ProfileUpdate(BaseModel):
     reciter: str | None = None
     repeats: int | None = Field(default=None, ge=1, le=50)
     start_page: int | None = Field(default=None, ge=1, le=604)
+
+
+class PageState(BaseModel):
+    page: int
+    status: str
+    step: int
+    known_before: bool
+
+
+class PageUpdate(BaseModel):
+    step: int = Field(ge=0, le=10000)
+    status: str = Field(default="learning", pattern="^(learning|learned)$")
+
+
+class Onboarding(BaseModel):
+    known_pages: list[int] = Field(default_factory=list, max_length=604)
+    start_page: int = Field(ge=1, le=604)
+
+
+def to_state(p: PageProgress) -> PageState:
+    return PageState(page=p.page, status=p.status, step=p.step, known_before=p.known_before)
 
 
 def to_profile(user: User) -> Profile:
@@ -136,6 +158,55 @@ def create_app(settings: Settings | None = None, telegram: TelegramClient | None
             user.repeats = body.repeats
         if body.start_page is not None:
             user.start_page = body.start_page
+        s.add(user)
+        await s.commit()
+        return to_profile(user)
+
+    @app.get("/api/progress", response_model=list[PageState])
+    async def progress(
+        user: Annotated[User, Depends(current_user)],
+        s: Annotated[AsyncSession, Depends(session)],
+    ):
+        rows = await s.scalars(select(PageProgress).where(PageProgress.user_id == user.id).order_by(PageProgress.page))
+        return [to_state(p) for p in rows]
+
+    @app.put("/api/progress/{page}", response_model=PageState)
+    async def save_page(
+        page: int,
+        body: PageUpdate,
+        user: Annotated[User, Depends(current_user)],
+        s: Annotated[AsyncSession, Depends(session)],
+    ):
+        if not 1 <= page <= 604:
+            raise HTTPException(422, "page out of range")
+        now = datetime.now(timezone.utc)
+        row = await s.get(PageProgress, (user.id, page))
+        if row is None:
+            row = PageProgress(user_id=user.id, page=page, started_at=now)
+            s.add(row)
+        row.step = body.step
+        row.updated_at = now
+        if body.status == "learned" and row.status != "learned":
+            row.learned_at = now
+        row.status = body.status
+        await s.commit()
+        return to_state(row)
+
+    @app.post("/api/onboarding", response_model=Profile)
+    async def onboarding(
+        body: Onboarding,
+        user: Annotated[User, Depends(current_user)],
+        s: Annotated[AsyncSession, Depends(session)],
+    ):
+        now = datetime.now(timezone.utc)
+        for page in sorted(set(body.known_pages)):
+            if not 1 <= page <= 604:
+                raise HTTPException(422, "page out of range")
+            row = await s.get(PageProgress, (user.id, page))
+            if row is None:
+                s.add(PageProgress(user_id=user.id, page=page, status="learned", known_before=True,
+                                   started_at=now, updated_at=now, learned_at=now))
+        user.start_page = body.start_page
         s.add(user)
         await s.commit()
         return to_profile(user)

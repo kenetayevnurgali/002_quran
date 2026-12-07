@@ -120,3 +120,31 @@ async def test_startup_registers_webhook(tmp_path):
     async with app.router.lifespan_context(app):
         pass
     assert tg.setup_args == ("https://api.example.app", "s3cret", "https://quran.example.app")
+
+
+async def test_onboarding_marks_known_pages(ctx):
+    client, _ = ctx
+    r = await client.post("/api/onboarding", headers=auth(), json={"known_pages": [2, 3, 4, 5, 6, 7], "start_page": 8})
+    assert r.status_code == 200 and r.json()["start_page"] == 8
+    pages = (await client.get("/api/progress", headers=auth())).json()
+    assert [p["page"] for p in pages] == [2, 3, 4, 5, 6, 7]
+    assert all(p["status"] == "learned" and p["known_before"] for p in pages)
+
+
+async def test_progress_saves_step_and_finish(ctx):
+    client, _ = ctx
+    r = await client.put("/api/progress/8", headers=auth(), json={"step": 5})
+    assert r.json() == {"page": 8, "status": "learning", "step": 5, "known_before": False}
+    r = await client.put("/api/progress/8", headers=auth(), json={"step": 40, "status": "learned"})
+    assert r.json()["status"] == "learned"
+    pages = (await client.get("/api/progress", headers=auth())).json()
+    assert pages == [{"page": 8, "status": "learned", "step": 40, "known_before": False}]
+
+
+async def test_progress_is_per_user_and_validated(ctx):
+    client, _ = ctx
+    await client.put("/api/progress/8", headers=auth(), json={"step": 3})
+    other = (await client.get("/api/progress", headers=auth({"id": 99, "first_name": "X"}))).json()
+    assert other == []
+    assert (await client.put("/api/progress/700", headers=auth(), json={"step": 1})).status_code == 422
+    assert (await client.put("/api/progress/8", headers=auth(), json={"step": 1, "status": "bad"})).status_code == 422
