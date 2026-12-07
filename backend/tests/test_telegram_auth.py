@@ -36,3 +36,8 @@ def test_expired_rejected():
 def test_missing_hash_rejected():
     with pytest.raises(InitDataError, match="hash"):
         validate_init_data("auth_date=1&user=%7B%7D", BOT_TOKEN)
+
+
+def test_signature_field_is_part_of_signed_data():
+    data = make_init_data(USER, signature="ZXhhbXBsZQ")
+    assert validate_init_data(data, BOT_TOKEN).id == 42

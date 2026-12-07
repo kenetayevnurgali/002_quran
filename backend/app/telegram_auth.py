@@ -34,12 +34,19 @@ def validate_init_data(init_data: str, bot_token: str, max_age: int = 86400, now
     received_hash = pairs.pop("hash", None)
     if not received_hash:
         raise InitDataError("hash missing")
-    pairs.pop("signature", None)  # third-party signature, not part of the bot-token check
 
-    check_string = "\n".join(f"{k}={v}" for k, v in sorted(pairs.items()))
+    # Telegram signs every field except "hash", including the newer "signature" field.
+    # Older clients sent no "signature"; checking without it as well keeps both working.
     secret = hmac.new(b"WebAppData", bot_token.encode(), hashlib.sha256).digest()
-    expected = hmac.new(secret, check_string.encode(), hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(expected, received_hash):
+    candidates = [pairs]
+    if "signature" in pairs:
+        candidates.append({k: v for k, v in pairs.items() if k != "signature"})
+    for fields in candidates:
+        check_string = "\n".join(f"{k}={v}" for k, v in sorted(fields.items()))
+        expected = hmac.new(secret, check_string.encode(), hashlib.sha256).hexdigest()
+        if hmac.compare_digest(expected, received_hash):
+            break
+    else:
         raise InitDataError("bad signature")
 
     try:
