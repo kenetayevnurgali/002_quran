@@ -28,14 +28,14 @@
   }
 
   // Step kinds:
-  //  read   – read the shown text aloud `count` times
+  //  read   – read the shown text aloud `count` times, looking at it
+  //  recite – say it from memory `count` times (text hidden; "mistake" goes back to reading)
   //  listen – listen to the reciter `count` times (whole ayahs, in order)
-  //  recite – say it from memory, then press "got it" or "mistake"
-  //  chain  – recite all units of this half learned so far together, `count` times
   //
-  // Order (ayah first): for each half of the page, ayah by ayah: read ×N, listen ×N, recite,
-  // then chain with the previous ayahs of the half. Only when the half is done: read the half ×N
-  // and listen to it ×N. After both halves: read the whole page ×N and listen to it ×N.
+  // Order (from the reel, confirmed by the person): for each new ayah: read ×N, recite from memory ×N,
+  // listen ×N. Then the chain with the previous ayahs of the half: read together ×N, recite together ×N,
+  // listen to them together ×N. Only then the next ayah. When a half is done: read the half ×N and
+  // listen to it ×N. After both halves: the whole page, read ×N and listen ×N.
   function buildSteps(verses, count = 5) {
     const steps = [];
     const hs = halves(verses);
@@ -44,17 +44,16 @@
       const us = units(half);
       us.forEach((u, i) => {
         const unit = { key: u.key, part: u.part, parts: u.parts, text: Q.partText(u.words) };
-        steps.push({ kind: "read", scope: "unit", unit, index, keys: [u.key], count });
-        steps.push({ kind: "listen", scope: "unit", unit, index, keys: [u.key], count });
-        steps.push({ kind: "recite", scope: "unit", unit, index, keys: [u.key], count: 1 });
+        for (const kind of ["read", "recite", "listen"]) steps.push({ kind, scope: "unit", unit, index, keys: [u.key], count });
         if (i > 0) {
           const upTo = us.slice(0, i + 1);
-          steps.push({
-            kind: "chain", scope: "chain", index, count,
+          const chain = {
+            scope: "chain", index, count,
             keys: [...new Set(upTo.map((x) => x.key))],
             text: upTo.map((x) => Q.partText(x.words)).join(" "),
             from: upTo[0], to: u,
-          });
+          };
+          for (const kind of ["read", "recite", "listen"]) steps.push({ kind, ...chain });
         }
         index += 1;
       });

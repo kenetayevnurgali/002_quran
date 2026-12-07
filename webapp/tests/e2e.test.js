@@ -77,16 +77,15 @@ test("onboarding, full lesson with a mistake, page saved as learned", async () =
     const ins = win.document.querySelector(".instruction");
     if (!ins) break;
     steps.push(ins.textContent);
-    if ($("count")) { while ($("count")) await click("count"); await click("next"); }
+    const last = steps[steps.length - 1];
+    if ($("miss") && !missed && last.startsWith("Расскажите аят 2:50")) { missed = true; await click("miss"); }
+    else if ($("count")) { while ($("count")) await click("count"); await click("next"); }
     else if ($("play")) { await click("play"); for (let k = 0; k < 20 && !$("next"); k++) await tick(); await click("next"); }
-    else if ($("got")) {
-      if (!missed && steps[steps.length - 1].startsWith("Расскажите аят 2:50")) { missed = true; await click("miss"); }
-      else await click("got");
-    }
   }
   assert.strictEqual(steps[0], "Прочитайте аят 2:49 вслух 2 раз.");
-  assert.strictEqual(steps.length, 15); // 12 steps + 3 repeated after the mistake
-  assert.match(steps[2], /Расскажите аят 2:49/);
+  assert.strictEqual(steps.length, 14); // 12 steps + read and recite of 2:50 again after the mistake
+  assert.match(steps[1], /Расскажите аят 2:49 наизусть, не глядя, 2 раз/);
+  assert.match(steps[2], /Послушайте аят 2:49/);
   assert.match(steps[3], /1-ю половину/);
   assert.match(steps[steps.length - 1], /всю страницу/);
   // listening to the first ayah plays only that ayah, 2 times

@@ -452,15 +452,13 @@
 
   function stepText(step) {
     const n = step.count;
-    if (step.kind === "read" && step.scope === "page") return t("st_read_page", { n });
-    if (step.kind === "read" && step.scope === "half") return t("st_read_half", { h: step.half, n });
-    if (step.kind === "listen" && step.scope === "half") return t("st_listen_half", { h: step.half, n });
-    if (step.kind === "listen" && step.scope === "page") return t("st_listen_page", { n });
+    if (step.scope === "page") return t(step.kind === "read" ? "st_read_page" : "st_listen_page", { n });
+    if (step.scope === "half") return t(step.kind === "read" ? "st_read_half" : "st_listen_half", { h: step.half, n });
+    if (step.scope === "chain") return t("st_chain_" + step.kind, { from: step.from.key, key: step.to.key, n });
     const u = step.unit;
-    if (step.kind === "read") return u.part ? t("st_read_part", { p: u.part, pp: u.parts, key: u.key, n }) : t("st_read_unit", { key: u.key, n });
-    if (step.kind === "listen") return t("st_listen_unit", { key: u.key, n });
-    if (step.kind === "recite") return u.part ? t("st_recite_part", { p: u.part, pp: u.parts, key: u.key }) : t("st_recite_unit", { key: u.key });
-    return t("st_chain", { from: step.from.key, key: step.to.key, n });
+    const v = { p: u.part, pp: u.parts, key: u.key, n };
+    if (step.kind === "listen") return t("st_listen_unit", v);
+    return t((step.kind === "read" ? "st_read_" : "st_recite_") + (u.part ? "part" : "unit"), v);
   }
 
   function stepTextHtml(step) {
@@ -472,8 +470,8 @@
         .join("");
       return `<div class="mushaf" dir="rtl" lang="ar">${lines}</div>`;
     }
-    const text = step.kind === "chain" ? step.text : step.unit.text;
-    const hidden = (step.kind === "recite" || step.kind === "chain") && !lesson.peek;
+    const text = step.scope === "chain" ? step.text : step.unit.text;
+    const hidden = step.kind === "recite" && !lesson.peek;
     if (hidden) return `<div class="hidden-text">…</div>`;
     return `<div class="arabic" dir="rtl" lang="ar">${esc(text)}</div>`;
   }
@@ -482,20 +480,19 @@
     const step = lesson.steps[lesson.index];
     const n = step.count;
     let actions = "";
-    if (step.kind === "read" || step.kind === "chain") {
+    if (step.kind === "read" || step.kind === "recite") {
       const label = step.kind === "read" ? "readCount" : "recitedCount";
       actions = lesson.count < n
         ? `<button id="count">${esc(t(label, { k: lesson.count, n }))}</button>`
         : `<button id="next">${esc(t("next"))}</button>`;
-      if (step.kind === "chain") actions += `<button id="peek" class="secondary">${esc(lesson.peek ? t("hide") : t("peek"))}</button>`;
+      if (step.kind === "recite") {
+        actions += `<button id="miss" class="secondary">${esc(t("mistake"))}</button>
+          <button id="peek" class="secondary">${esc(lesson.peek ? t("hide") : t("peek"))}</button>`;
+      }
     } else if (step.kind === "listen") {
       const playing = playback && playback.lesson;
       actions = `<button id="play">${esc(playing ? t("stop") : t("play") + " ×" + n)}</button>`;
       if (lesson.listened) actions += `<button id="next">${esc(t("next"))}</button>`;
-    } else if (step.kind === "recite") {
-      actions = `<button id="got">${esc(t("gotIt"))}</button>
-        <button id="miss" class="secondary">${esc(t("mistake"))}</button>
-        <button id="peek" class="secondary">${esc(lesson.peek ? t("hide") : t("peek"))}</button>`;
     }
     const pct = Math.round((lesson.index / lesson.steps.length) * 100);
     root.innerHTML = `${backBar()}
@@ -512,10 +509,9 @@
     on("count", () => { lesson.count += 1; tg.HapticFeedback && tg.HapticFeedback.impactOccurred("light"); renderLesson(); });
     on("next", () => advance());
     on("peek", () => { lesson.peek = !lesson.peek; renderLesson(); });
-    on("got", () => advance());
     on("miss", () => {
-      // Back to reading this part again.
-      const back = lesson.steps.findIndex((s, i) => i < lesson.index && s.kind === "read" && s.scope === "unit" && s.index === step.index);
+      // Back to reading the same text again (this ayah, or this chain).
+      const back = lesson.steps.findIndex((s, i) => i < lesson.index && s.kind === "read" && s.scope === step.scope && s.index === step.index);
       goTo(back >= 0 ? back : lesson.index);
     });
     on("play", () => (playback ? stopAudio() || renderLesson() : playLesson(step)));
@@ -526,7 +522,7 @@
 
   // Row of the page's ayahs: shows which one is being learned and lets the person jump to any of them.
   function ayahPicker(step) {
-    const current = step.scope === "unit" || step.scope === "chain" ? (step.unit || step.to).key : null;
+    const current = step.scope === "unit" ? step.unit.key : step.scope === "chain" ? step.to.key : null;
     const chips = lesson.verses.map((v) =>
       `<button class="ayahbtn ${v.key === current ? "on" : ""}" data-key="${v.key}" aria-label="${esc(t("ayahN", { key: v.key }))}">${v.number}</button>`).join("");
     return `<p class="hint">${esc(t("pickAyah"))}</p><div class="ayahs">${chips}</div>`;

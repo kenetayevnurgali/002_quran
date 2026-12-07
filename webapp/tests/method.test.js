@@ -13,27 +13,21 @@ test("halves split by mushaf line and keep verses whole", () => {
   assert.deepStrictEqual(b.map((v) => v.key), ["2:4"]);
 });
 
-test("steps start with one ayah; half and page come only after their ayahs", () => {
+test("each ayah: read, recite, listen; then the chain the same way; half and page come last", () => {
   const steps = M.buildSteps(page, 5);
   const kinds = steps.map((s) => `${s.kind}:${s.scope}`);
-  // first ayah alone: read, listen, recite
-  assert.deepStrictEqual(kinds.slice(0, 3), ["read:unit", "listen:unit", "recite:unit"]);
-  assert.deepStrictEqual(steps[0].keys, ["2:1"]);
-  assert.deepStrictEqual(steps[1].keys, ["2:1"], "listen plays only this ayah");
-  // second ayah ends with a chain 1..2
-  assert.deepStrictEqual(kinds.slice(3, 7), ["read:unit", "listen:unit", "recite:unit", "chain:chain"]);
-  // third ayah + chain, then first half read and listen
-  assert.deepStrictEqual(kinds.slice(7, 13), ["read:unit", "listen:unit", "recite:unit", "chain:chain", "read:half", "listen:half"]);
-  assert.deepStrictEqual(steps[11].keys, ["2:1", "2:2", "2:3"]);
-  // second half: ayah 4 (no chain: first of its half), half, then whole page
-  assert.deepStrictEqual(kinds.slice(13), ["read:unit", "listen:unit", "recite:unit", "read:half", "listen:half", "read:page", "listen:page"]);
-  assert.strictEqual(M.firstStepOf(steps, "2:4"), 13);
+  assert.deepStrictEqual(kinds.slice(0, 3), ["read:unit", "recite:unit", "listen:unit"]);
+  assert.deepStrictEqual(steps[2].keys, ["2:1"], "listen plays only this ayah");
+  assert.deepStrictEqual(kinds.slice(3, 9), ["read:unit", "recite:unit", "listen:unit", "read:chain", "recite:chain", "listen:chain"]);
+  assert.deepStrictEqual(steps[8].keys, ["2:1", "2:2"], "chain listen plays both ayahs");
+  assert.deepStrictEqual(kinds.slice(9, 17), ["read:unit", "recite:unit", "listen:unit", "read:chain", "recite:chain", "listen:chain", "read:half", "listen:half"]);
+  assert.deepStrictEqual(kinds.slice(17), ["read:unit", "recite:unit", "listen:unit", "read:half", "listen:half", "read:page", "listen:page"]);
+  assert.strictEqual(M.firstStepOf(steps, "2:4"), 17);
 });
 
-test("repeat count is configurable, recite is once", () => {
+test("repeat count is configurable for every step", () => {
   const steps = M.buildSteps(page, 7);
-  assert.ok(steps.filter((s) => s.kind !== "recite").every((s) => s.count === 7));
-  assert.ok(steps.filter((s) => s.kind === "recite").every((s) => s.count === 1));
+  assert.ok(steps.every((s) => s.count === 7), "recite from memory is also N times");
 });
 
 test("long ayah becomes several units of the same verse", () => {

@@ -81,8 +81,8 @@ Object.assign(window.I18N.ru, {
   st_read_unit: "Прочитайте аят {key} вслух {n} раз.",
   st_read_part: "Прочитайте часть {p} из {pp} аята {key} вслух {n} раз.",
   st_listen_unit: "Послушайте аят {key} {n} раз.",
-  st_recite_unit: "Расскажите аят {key} наизусть, не глядя.",
-  st_recite_part: "Расскажите часть {p} из {pp} аята {key} наизусть, не глядя.",
+  st_recite_unit: "Расскажите аят {key} наизусть, не глядя, {n} раз.",
+  st_recite_part: "Расскажите часть {p} из {pp} аята {key} наизусть, не глядя, {n} раз.",
   st_chain: "Расскажите наизусть подряд аяты {from} – {key}, {n} раз.",
   readCount: "Прочитал ({k}/{n})",
   recitedCount: "Рассказал ({k}/{n})",
@@ -112,8 +112,8 @@ Object.assign(window.I18N.kk, {
   st_read_unit: "{key} аятты дауыстап {n} рет оқыңыз.",
   st_read_part: "{key} аяттың {pp} бөлігінің {p}-сін дауыстап {n} рет оқыңыз.",
   st_listen_unit: "{key} аятты {n} рет тыңдаңыз.",
-  st_recite_unit: "{key} аятты қарамай, жатқа айтыңыз.",
-  st_recite_part: "{key} аяттың {pp} бөлігінің {p}-сін қарамай, жатқа айтыңыз.",
+  st_recite_unit: "{key} аятты қарамай, жатқа {n} рет айтыңыз.",
+  st_recite_part: "{key} аяттың {pp} бөлігінің {p}-сін қарамай, жатқа {n} рет айтыңыз.",
   st_chain: "{from} – {key} аяттарды қатарынан жатқа {n} рет айтыңыз.",
   readCount: "Оқыдым ({k}/{n})",
   recitedCount: "Айттым ({k}/{n})",
@@ -232,3 +232,14 @@ Object.assign(window.I18N.kk, {
 
 Object.assign(window.I18N.ru, { theme: "Оформление", theme_auto: "Как в Telegram", theme_light: "Светлое", theme_dark: "Тёмное" });
 Object.assign(window.I18N.kk, { theme: "Безендіру", theme_auto: "Telegram сияқты", theme_light: "Ашық", theme_dark: "Қараңғы" });
+
+Object.assign(window.I18N.ru, {
+  st_chain_read: "Прочитайте вместе аяты {from} – {key} вслух {n} раз.",
+  st_chain_recite: "Расскажите вместе аяты {from} – {key} наизусть, не глядя, {n} раз.",
+  st_chain_listen: "Послушайте аяты {from} – {key} вместе {n} раз.",
+});
+Object.assign(window.I18N.kk, {
+  st_chain_read: "{from} – {key} аяттарды бірге дауыстап {n} рет оқыңыз.",
+  st_chain_recite: "{from} – {key} аяттарды бірге қарамай, жатқа {n} рет айтыңыз.",
+  st_chain_listen: "{from} – {key} аяттарды бірге {n} рет тыңдаңыз.",
+});
