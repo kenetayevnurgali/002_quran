@@ -660,7 +660,7 @@
         : `<button id="next">${esc(t("next"))}</button>`;
       if (step.kind === "recite") {
         actions += `<button id="miss" class="secondary">${esc(t("mistake"))}</button>
-          <button id="peek" class="secondary" ${lesson.peek || (lesson.hints || 0) >= 3 ? "disabled" : ""}>${esc(t("hint2s", { k: 3 - (lesson.hints || 0) }))}</button>`;
+          <button id="peek" class="secondary" ${lesson.peek || (lesson.hints || 0) >= hintBudget(step) ? "disabled" : ""}>${esc(t("hint2s", { k: hintBudget(step) - (lesson.hints || 0) }))}</button>`;
       }
     } else if (step.kind === "listen") {
       const playing = playback && playback.lesson;
@@ -679,11 +679,11 @@
       <p class="muted center" id="status">${note ? esc(note) : ""}</p>`;
     fitMushaf();
     const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
-    on("count", () => { lesson.count += 1; lesson.hints = 0; tg.HapticFeedback && tg.HapticFeedback.impactOccurred("light"); renderLesson(); });
+    on("count", () => { lesson.count += 1; tg.HapticFeedback && tg.HapticFeedback.impactOccurred("light"); renderLesson(); });
     on("next", () => advance());
     // A hint, not reading: the text shows for 2 seconds, then hides again (can be pressed again).
     on("peek", () => {
-      if ((lesson.hints || 0) >= 3) return; // at most 3 hints per repetition
+      if ((lesson.hints || 0) >= hintBudget(step)) return;
       const at = lesson.index;
       lesson.hints = (lesson.hints || 0) + 1;
       lesson.peek = true;
@@ -710,6 +710,11 @@
     const chips = lesson.verses.map((v) =>
       `<button class="ayahbtn ${v.key === current ? "on" : ""}" data-key="${v.key}" aria-label="${esc(t("ayahN", { key: v.key }))}">${v.number}</button>`).join("");
     return `<p class="hint">${esc(t(Q.isSurahUnit(lesson.page) ? "pickAyahSurah" : "pickAyah"))}</p><div class="ayahs">${chips}</div>`;
+  }
+
+  // Hints for a from-memory step: 3 per ayah for all its repetitions together (a chain: 3 × its ayahs).
+  function hintBudget(step) {
+    return 3 * Math.max(1, step.keys.length);
   }
 
   function goTo(index) {
