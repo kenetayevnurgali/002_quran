@@ -33,20 +33,22 @@
   //  listen – listen to the reciter `count` times (whole ayahs, in order)
   //
   // Order (from the reel, confirmed by the person): for each new ayah: read ×N, recite from memory ×N,
-  // listen ×N. Then the chain with the previous ayahs of the half: read together ×N, recite together ×N,
+  // listen ×N. Then the chain with all previous ayahs of the page: read together ×N, recite together ×N,
   // listen to them together ×N. Only then the next ayah. When a half is done: read the half ×N and
   // listen to it ×N. After both halves: the whole page, read ×N and listen ×N.
   function buildSteps(verses, count = 5) {
     const steps = [];
     const hs = halves(verses);
     let index = 0;
+    const learned = []; // units learned so far on this page: the chain always grows from the page's first ayah
     hs.forEach((half, h) => {
       const us = units(half);
-      us.forEach((u, i) => {
+      us.forEach((u) => {
         const unit = { key: u.key, part: u.part, parts: u.parts, text: Q.partText(u.words) };
         for (const kind of ["read", "recite", "listen"]) steps.push({ kind, scope: "unit", unit, index, keys: [u.key], count });
-        if (i > 0) {
-          const upTo = us.slice(0, i + 1);
+        learned.push(u);
+        if (learned.length > 1) {
+          const upTo = learned.slice();
           const chain = {
             scope: "chain", index, count,
             keys: [...new Set(upTo.map((x) => x.key))],

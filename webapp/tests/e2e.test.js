@@ -83,7 +83,7 @@ test("onboarding, full lesson with a mistake, page saved as learned", async () =
     else if ($("play")) { await click("play"); for (let k = 0; k < 20 && !$("next"); k++) await tick(); await click("next"); }
   }
   assert.strictEqual(steps[0], "Прочитайте аят 2:49 вслух 2 раз.");
-  assert.strictEqual(steps.length, 14); // 12 steps + read and recite of 2:50 again after the mistake
+  assert.strictEqual(steps.length, 17); // 15 steps (incl. chain 2:49–2:50) + read and recite of 2:50 again after the mistake
   assert.match(steps[1], /Расскажите аят 2:49 наизусть, не глядя, 2 раз/);
   assert.match(steps[2], /Послушайте аят 2:49/);
   assert.match(steps[3], /1-ю половину/);

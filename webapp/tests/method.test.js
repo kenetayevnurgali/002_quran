@@ -21,7 +21,9 @@ test("each ayah: read, recite, listen; then the chain the same way; half and pag
   assert.deepStrictEqual(kinds.slice(3, 9), ["read:unit", "recite:unit", "listen:unit", "read:chain", "recite:chain", "listen:chain"]);
   assert.deepStrictEqual(steps[8].keys, ["2:1", "2:2"], "chain listen plays both ayahs");
   assert.deepStrictEqual(kinds.slice(9, 17), ["read:unit", "recite:unit", "listen:unit", "read:chain", "recite:chain", "listen:chain", "read:half", "listen:half"]);
-  assert.deepStrictEqual(kinds.slice(17), ["read:unit", "recite:unit", "listen:unit", "read:half", "listen:half", "read:page", "listen:page"]);
+  // second half: ayah 4, then the chain still grows from the page's first ayah (1..4)
+  assert.deepStrictEqual(kinds.slice(17), ["read:unit", "recite:unit", "listen:unit", "read:chain", "recite:chain", "listen:chain", "read:half", "listen:half", "read:page", "listen:page"]);
+  assert.deepStrictEqual(steps[22].keys, ["2:1", "2:2", "2:3", "2:4"]);
   assert.strictEqual(M.firstStepOf(steps, "2:4"), 17);
 });
 
