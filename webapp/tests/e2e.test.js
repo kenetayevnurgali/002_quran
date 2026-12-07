@@ -84,9 +84,13 @@ test("onboarding, full lesson with a mistake, page saved as learned", async () =
       else await click("got");
     }
   }
-  assert.strictEqual(steps[0], "Прочитайте всю страницу вслух 2 раз, внимательно глядя в текст.");
+  assert.strictEqual(steps[0], "Прочитайте аят 2:49 вслух 2 раз.");
   assert.strictEqual(steps.length, 15); // 12 steps + 3 repeated after the mistake
-  assert.match(steps[steps.length - 1], /до аята 2:50/);
+  assert.match(steps[2], /Расскажите аят 2:49/);
+  assert.match(steps[3], /1-ю половину/);
+  assert.match(steps[steps.length - 1], /всю страницу/);
+  // listening to the first ayah plays only that ayah, 2 times
+  assert.deepStrictEqual(played.slice(0, 2), Array(2).fill("https://everyayah.com/data/Muhammad_Ayyoub_128kbps/002049.mp3"));
   assert.match(text(), /Страница 8 выучена/);
   assert.strictEqual(played[0], "https://everyayah.com/data/Muhammad_Ayyoub_128kbps/002049.mp3");
   const row = server.progress.find((p) => p.page === 8);
@@ -138,4 +142,9 @@ test("my pages: fix the known pages, mark and unmark a page, go back, change tex
   await click("pg_learn");
   assert.strictEqual(server.profile.start_page, 12);
   assert.ok(win.document.querySelector(".instruction"), "lesson for page 12 opened");
+  assert.ok(!win.document.querySelector(".mushaf"), "only one ayah is shown, not the page");
+  assert.strictEqual(win.document.querySelectorAll(".ayahbtn").length, 2);
+  win.document.querySelector('.ayahbtn[data-key="2:50"]').click(); await tick();
+  assert.match(win.document.querySelector(".instruction").textContent, /аят 2:50/);
+  assert.ok(win.document.querySelector('.ayahbtn.on[data-key="2:50"]'));
 });

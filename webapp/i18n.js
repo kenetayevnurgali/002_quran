@@ -83,7 +83,7 @@ Object.assign(window.I18N.ru, {
   st_listen_unit: "Послушайте аят {key} {n} раз.",
   st_recite_unit: "Расскажите аят {key} наизусть, не глядя.",
   st_recite_part: "Расскажите часть {p} из {pp} аята {key} наизусть, не глядя.",
-  st_chain: "Расскажите наизусть всё с начала страницы до аята {key}, {n} раз.",
+  st_chain: "Расскажите наизусть подряд аяты {from} – {key}, {n} раз.",
   readCount: "Прочитал ({k}/{n})",
   recitedCount: "Рассказал ({k}/{n})",
   play: "Слушать",
@@ -114,7 +114,7 @@ Object.assign(window.I18N.kk, {
   st_listen_unit: "{key} аятты {n} рет тыңдаңыз.",
   st_recite_unit: "{key} аятты қарамай, жатқа айтыңыз.",
   st_recite_part: "{key} аяттың {pp} бөлігінің {p}-сін қарамай, жатқа айтыңыз.",
-  st_chain: "Беттің басынан {key} аятқа дейін жатқа {n} рет айтыңыз.",
+  st_chain: "{from} – {key} аяттарды қатарынан жатқа {n} рет айтыңыз.",
   readCount: "Оқыдым ({k}/{n})",
   recitedCount: "Айттым ({k}/{n})",
   play: "Тыңдау",
@@ -217,4 +217,15 @@ Object.assign(window.I18N.kk, {
   fixKnown: "Алғашында қате енгіздіңіз бе?",
   fixKnownBtn: "Өзгерту: неше бетті білемін",
   onbKnownHint: "Мысалы, 8-бетке дейін (қоса) білсеңіз, 8 жазыңыз. Жаттау 9-беттен басталады.",
+});
+
+Object.assign(window.I18N.ru, {
+  st_listen_page: "Прослушайте всю страницу {n} раз",
+  pickAyah: "Аяты этой страницы (нажмите, чтобы перейти):",
+  ayahN: "Аят {key}",
+});
+Object.assign(window.I18N.kk, {
+  st_listen_page: "Бүкіл бетті {n} рет тыңдаңыз",
+  pickAyah: "Осы беттің аяттары (өту үшін басыңыз):",
+  ayahN: "{key} аят",
 });

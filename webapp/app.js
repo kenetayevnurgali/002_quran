@@ -429,11 +429,12 @@
     if (step.kind === "read" && step.scope === "page") return t("st_read_page", { n });
     if (step.kind === "read" && step.scope === "half") return t("st_read_half", { h: step.half, n });
     if (step.kind === "listen" && step.scope === "half") return t("st_listen_half", { h: step.half, n });
+    if (step.kind === "listen" && step.scope === "page") return t("st_listen_page", { n });
     const u = step.unit;
     if (step.kind === "read") return u.part ? t("st_read_part", { p: u.part, pp: u.parts, key: u.key, n }) : t("st_read_unit", { key: u.key, n });
     if (step.kind === "listen") return t("st_listen_unit", { key: u.key, n });
     if (step.kind === "recite") return u.part ? t("st_recite_part", { p: u.part, pp: u.parts, key: u.key }) : t("st_recite_unit", { key: u.key });
-    return t("st_chain", { key: step.to.key, n });
+    return t("st_chain", { from: step.from.key, key: step.to.key, n });
   }
 
   function stepTextHtml(step) {
@@ -475,6 +476,7 @@
       <div class="pager"><span>${esc(t("page", { n: lesson.page }))}</span>
         <span class="muted">${esc(t("stepOf", { i: lesson.index + 1, n: lesson.steps.length }))}</span></div>
       <div class="bar"><div style="width:${pct}%"></div></div>
+      ${ayahPicker(step)}
       <p class="instruction">${esc(stepText(step))}</p>
       ${stepTextHtml(step)}
       <div class="actions">${actions}</div>
@@ -491,6 +493,17 @@
       goTo(back >= 0 ? back : lesson.index);
     });
     on("play", () => (playback ? stopAudio() || renderLesson() : playLesson(step)));
+    root.querySelectorAll(".ayahbtn").forEach((b) => {
+      b.onclick = () => { const i = window.Method.firstStepOf(lesson.steps, b.dataset.key); if (i >= 0) goTo(i); };
+    });
+  }
+
+  // Row of the page's ayahs: shows which one is being learned and lets the person jump to any of them.
+  function ayahPicker(step) {
+    const current = step.scope === "unit" || step.scope === "chain" ? (step.unit || step.to).key : null;
+    const chips = lesson.verses.map((v) =>
+      `<button class="ayahbtn ${v.key === current ? "on" : ""}" data-key="${v.key}" aria-label="${esc(t("ayahN", { key: v.key }))}">${v.number}</button>`).join("");
+    return `<p class="hint">${esc(t("pickAyah"))}</p><div class="ayahs">${chips}</div>`;
   }
 
   function goTo(index) {

@@ -13,18 +13,21 @@ test("halves split by mushaf line and keep verses whole", () => {
   assert.deepStrictEqual(b.map((v) => v.key), ["2:4"]);
 });
 
-test("steps follow the Five method order", () => {
+test("steps start with one ayah; half and page come only after their ayahs", () => {
   const steps = M.buildSteps(page, 5);
   const kinds = steps.map((s) => `${s.kind}:${s.scope}`);
-  assert.deepStrictEqual(kinds.slice(0, 5), ["read:page", "read:half", "listen:half", "read:half", "listen:half"]);
-  // first ayah: read, listen, recite (no chain yet)
-  assert.deepStrictEqual(kinds.slice(5, 8), ["read:unit", "listen:unit", "recite:unit"]);
-  // second ayah ends with a chain of ayahs 1..2
-  assert.deepStrictEqual(kinds.slice(8, 12), ["read:unit", "listen:unit", "recite:unit", "chain:chain"]);
-  const lastChain = steps[steps.length - 1];
-  assert.strictEqual(lastChain.kind, "chain");
-  assert.deepStrictEqual(lastChain.keys, ["2:1", "2:2", "2:3", "2:4"]);
-  assert.strictEqual(steps.length, 5 + 4 * 3 + 3);
+  // first ayah alone: read, listen, recite
+  assert.deepStrictEqual(kinds.slice(0, 3), ["read:unit", "listen:unit", "recite:unit"]);
+  assert.deepStrictEqual(steps[0].keys, ["2:1"]);
+  assert.deepStrictEqual(steps[1].keys, ["2:1"], "listen plays only this ayah");
+  // second ayah ends with a chain 1..2
+  assert.deepStrictEqual(kinds.slice(3, 7), ["read:unit", "listen:unit", "recite:unit", "chain:chain"]);
+  // third ayah + chain, then first half read and listen
+  assert.deepStrictEqual(kinds.slice(7, 13), ["read:unit", "listen:unit", "recite:unit", "chain:chain", "read:half", "listen:half"]);
+  assert.deepStrictEqual(steps[11].keys, ["2:1", "2:2", "2:3"]);
+  // second half: ayah 4 (no chain: first of its half), half, then whole page
+  assert.deepStrictEqual(kinds.slice(13), ["read:unit", "listen:unit", "recite:unit", "read:half", "listen:half", "read:page", "listen:page"]);
+  assert.strictEqual(M.firstStepOf(steps, "2:4"), 13);
 });
 
 test("repeat count is configurable, recite is once", () => {

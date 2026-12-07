@@ -31,36 +31,51 @@
   //  read   – read the shown text aloud `count` times
   //  listen – listen to the reciter `count` times (whole ayahs, in order)
   //  recite – say it from memory, then press "got it" or "mistake"
-  //  chain  – recite all units learned so far together, `count` times
+  //  chain  – recite all units of this half learned so far together, `count` times
+  //
+  // Order (ayah first): for each half of the page, ayah by ayah: read ×N, listen ×N, recite,
+  // then chain with the previous ayahs of the half. Only when the half is done: read the half ×N
+  // and listen to it ×N. After both halves: read the whole page ×N and listen to it ×N.
   function buildSteps(verses, count = 5) {
     const steps = [];
-    const allKeys = verses.map((v) => v.key);
-    steps.push({ kind: "read", scope: "page", keys: allKeys, count });
-    halves(verses).forEach((half, i) => {
-      const keys = half.map((v) => v.key);
-      steps.push({ kind: "read", scope: "half", half: i + 1, keys, count });
-      steps.push({ kind: "listen", scope: "half", half: i + 1, keys, count });
-    });
-    const us = units(verses);
-    us.forEach((u, i) => {
-      const unit = { key: u.key, part: u.part, parts: u.parts, text: Q.partText(u.words) };
-      steps.push({ kind: "read", scope: "unit", unit, index: i, keys: [u.key], count });
-      steps.push({ kind: "listen", scope: "unit", unit, index: i, keys: [u.key], count });
-      steps.push({ kind: "recite", scope: "unit", unit, index: i, keys: [u.key], count: 1 });
-      if (i > 0) {
-        const upTo = us.slice(0, i + 1);
-        steps.push({
-          kind: "chain", scope: "chain", index: i, count,
-          keys: [...new Set(upTo.map((x) => x.key))],
-          text: upTo.map((x) => Q.partText(x.words)).join(" "),
-          from: upTo[0], to: u,
-        });
+    const hs = halves(verses);
+    let index = 0;
+    hs.forEach((half, h) => {
+      const us = units(half);
+      us.forEach((u, i) => {
+        const unit = { key: u.key, part: u.part, parts: u.parts, text: Q.partText(u.words) };
+        steps.push({ kind: "read", scope: "unit", unit, index, keys: [u.key], count });
+        steps.push({ kind: "listen", scope: "unit", unit, index, keys: [u.key], count });
+        steps.push({ kind: "recite", scope: "unit", unit, index, keys: [u.key], count: 1 });
+        if (i > 0) {
+          const upTo = us.slice(0, i + 1);
+          steps.push({
+            kind: "chain", scope: "chain", index, count,
+            keys: [...new Set(upTo.map((x) => x.key))],
+            text: upTo.map((x) => Q.partText(x.words)).join(" "),
+            from: upTo[0], to: u,
+          });
+        }
+        index += 1;
+      });
+      if (hs.length > 1) {
+        const keys = half.map((v) => v.key);
+        steps.push({ kind: "read", scope: "half", half: h + 1, keys, count });
+        steps.push({ kind: "listen", scope: "half", half: h + 1, keys, count });
       }
     });
+    const allKeys = verses.map((v) => v.key);
+    steps.push({ kind: "read", scope: "page", keys: allKeys, count });
+    steps.push({ kind: "listen", scope: "page", keys: allKeys, count });
     return steps;
   }
 
-  const api = { halves, units, buildSteps };
+  // Index of the first step of the given ayah (for the ayah picker).
+  function firstStepOf(steps, key) {
+    return steps.findIndex((s) => s.scope === "unit" && s.kind === "read" && s.unit.key === key);
+  }
+
+  const api = { halves, units, buildSteps, firstStepOf };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Method = api;
 })(typeof window !== "undefined" ? window : globalThis);

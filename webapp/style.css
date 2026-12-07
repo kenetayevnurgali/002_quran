@@ -67,3 +67,6 @@ button.back { width: auto; background: transparent; color: var(--button); paddin
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: middle; }
 .dot.learned { background: #2e7d5b; }
 .dot.learning { background: #d9a520; }
+.ayahs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.ayahbtn { width: auto; min-width: 44px; min-height: 40px; padding: 6px 10px; background: transparent; color: var(--button); border: 1px solid var(--button); }
+.ayahbtn.on { background: var(--button); color: var(--button-text); }
