@@ -323,3 +323,5 @@ Object.assign(window.I18N.ru, { pickAyahSurah: "Аяты этой суры (на
 Object.assign(window.I18N.kk, { pickAyahSurah: "Осы сүренің аяттары (өту үшін басыңыз):" });
 Object.assign(window.I18N.ru, { learnSurah: "Учить эту суру" });
 Object.assign(window.I18N.kk, { learnSurah: "Осы сүрені жаттау" });
+Object.assign(window.I18N.ru, { hint2s: "Подсказка (текст на 2 секунды)" });
+Object.assign(window.I18N.kk, { hint2s: "Көмек (мәтін 2 секундқа)" });

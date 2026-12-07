@@ -660,7 +660,7 @@
         : `<button id="next">${esc(t("next"))}</button>`;
       if (step.kind === "recite") {
         actions += `<button id="miss" class="secondary">${esc(t("mistake"))}</button>
-          <button id="peek" class="secondary">${esc(lesson.peek ? t("hide") : t("peek"))}</button>`;
+          <button id="peek" class="secondary" ${lesson.peek ? "disabled" : ""}>${esc(t("hint2s"))}</button>`;
       }
     } else if (step.kind === "listen") {
       const playing = playback && playback.lesson;
@@ -681,7 +681,16 @@
     const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
     on("count", () => { lesson.count += 1; tg.HapticFeedback && tg.HapticFeedback.impactOccurred("light"); renderLesson(); });
     on("next", () => advance());
-    on("peek", () => { lesson.peek = !lesson.peek; renderLesson(); });
+    // A hint, not reading: the text shows for 2 seconds, then hides again (can be pressed again).
+    on("peek", () => {
+      const at = lesson.index;
+      lesson.peek = true;
+      renderLesson();
+      clearTimeout(lesson.peekTimer);
+      lesson.peekTimer = setTimeout(() => {
+        if (lesson && lesson.index === at && lesson.peek) { lesson.peek = false; renderLesson(); }
+      }, 2000);
+    });
     on("miss", () => {
       // Back to reading the same text again (this ayah, or this chain).
       const back = lesson.steps.findIndex((s, i) => i < lesson.index && s.kind === "read" && s.scope === step.scope && s.index === step.index);

@@ -193,3 +193,13 @@ test("short surahs: list in either order, learn an-Nas as one unit, continue fro
   win.document.querySelector('[data-back]').click(); await tick(); await tick();
   assert.match($("surah_continue").textContent, /Продолжить: Сура 114 ан-Нас/);
 });
+
+test("hint in a from-memory step shows the text for 2 seconds only", async () => {
+  await click("surah_continue");
+  assert.match(win.document.querySelector(".instruction").textContent, /наизусть/);
+  assert.ok(win.document.querySelector(".hidden-text"));
+  await click("peek");
+  assert.ok(!win.document.querySelector(".hidden-text") && win.document.querySelector(".arabic"));
+  await new Promise((r) => setTimeout(r, 2100));
+  assert.ok(win.document.querySelector(".hidden-text"), "text hidden again");
+});
