@@ -68,6 +68,8 @@ class PageState(BaseModel):
 class PageUpdate(BaseModel):
     step: int = Field(ge=0, le=10000)
     status: str = Field(default="learning", pattern="^(learning|learned)$")
+    # True when the person marks a page they already knew before using the app.
+    known_before: bool | None = None
 
 
 class Onboarding(BaseModel):
@@ -136,7 +138,7 @@ def create_app(settings: Settings | None = None, telegram: TelegramClient | None
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(settings.cors_origins),
-        allow_methods=["GET", "POST", "PATCH", "PUT"],
+        allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
     )
 
@@ -241,10 +243,25 @@ def create_app(settings: Settings | None = None, telegram: TelegramClient | None
         if body.status == "learned" and row.status != "learned":
             row.learned_at = now
         row.status = body.status
+        if body.known_before is not None:
+            row.known_before = body.known_before
         mark_active(user)
         s.add(user)
         await s.commit()
         return to_state(row)
+
+    @app.delete("/api/progress/{page}")
+    async def reset_page(
+        page: int,
+        user: Annotated[User, Depends(current_user)],
+        s: Annotated[AsyncSession, Depends(session)],
+    ):
+        """Removes a page mark set by mistake (the page becomes "not started")."""
+        row = await s.get(PageProgress, (user.id, page))
+        if row is not None:
+            await s.delete(row)
+            await s.commit()
+        return {"ok": True}
 
     @app.post("/api/onboarding", response_model=Profile)
     async def onboarding(
@@ -252,14 +269,22 @@ def create_app(settings: Settings | None = None, telegram: TelegramClient | None
         user: Annotated[User, Depends(current_user)],
         s: Annotated[AsyncSession, Depends(session)],
     ):
+        # Can be sent again to correct a mistake: the "known before" pages become exactly this list.
         now = datetime.now(timezone.utc)
-        for page in sorted(set(body.known_pages)):
-            if not 1 <= page <= 604:
-                raise HTTPException(422, "page out of range")
+        known = set(body.known_pages)
+        if any(not 1 <= p <= 604 for p in known):
+            raise HTTPException(422, "page out of range")
+        old = await s.scalars(select(PageProgress).where(PageProgress.user_id == user.id, PageProgress.known_before.is_(True)))
+        for row in old:
+            if row.page not in known:
+                await s.delete(row)
+        for page in sorted(known):
             row = await s.get(PageProgress, (user.id, page))
             if row is None:
                 s.add(PageProgress(user_id=user.id, page=page, status="learned", known_before=True,
                                    started_at=now, updated_at=now, learned_at=now))
+            elif row.status != "learned":
+                row.status, row.known_before, row.learned_at, row.updated_at = "learned", True, now, now
         user.start_page = body.start_page
         s.add(user)
         await s.commit()

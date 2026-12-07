@@ -26,7 +26,7 @@
     return {
       key: v.verse_key,
       number: v.verse_number,
-      words: v.words.map((w) => ({ text: w.text_uthmani, line: w.line_number, end: w.char_type_name === "end" })),
+      words: v.words.map((w) => ({ text: w.qpc_uthmani_hafs || w.text_uthmani, line: w.line_number, end: w.char_type_name === "end" })),
     };
   }
 
@@ -75,10 +75,10 @@
   }
 
   async function fetchPage(page, fetchImpl, storage) {
-    const cacheKey = `quran:page:${page}:v1`;
+    const cacheKey = `quran:page:${page}:v2`;
     const cached = storage && storage.getItem(cacheKey);
     if (cached) return JSON.parse(cached);
-    const url = `${API}/verses/by_page/${page}?words=true&word_fields=text_uthmani,line_number&per_page=50`;
+    const url = `${API}/verses/by_page/${page}?words=true&word_fields=text_uthmani,qpc_uthmani_hafs,line_number&per_page=50`;
     const res = await (fetchImpl || fetch)(url);
     if (!res.ok) throw new Error("quran api " + res.status);
     const data = await res.json();

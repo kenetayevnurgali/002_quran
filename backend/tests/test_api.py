@@ -204,3 +204,22 @@ async def test_cron_remind_sends_once_at_hour(ctx):
     assert markup["inline_keyboard"][0][0]["text"] == "Жалғастыру"
     assert (await client.post("/api/cron/remind?key=cronkey")).json() == {"sent": 0}
     assert (await client.post("/api/cron/remind?key=wrong")).status_code == 403
+
+
+async def test_onboarding_can_be_corrected_and_pages_reset(ctx):
+    client, _ = ctx
+    h = auth()
+    await client.post("/api/auth", headers=h)
+    await client.post("/api/onboarding", json={"known_pages": [2, 3, 4, 5, 6, 7], "start_page": 8}, headers=h)
+    await client.put("/api/progress/8", json={"step": 4}, headers=h)
+    r = await client.post("/api/onboarding", json={"known_pages": [2, 3, 4, 5, 6, 7, 8], "start_page": 9}, headers=h)
+    assert r.json()["start_page"] == 9
+    pages = {p["page"]: p for p in (await client.get("/api/progress", headers=h)).json()}
+    assert pages[8]["status"] == "learned" and pages[8]["known_before"]
+    r = await client.post("/api/onboarding", json={"known_pages": [2, 3], "start_page": 4}, headers=h)
+    pages = {p["page"] for p in (await client.get("/api/progress", headers=h)).json()}
+    assert pages == {2, 3}
+    await client.put("/api/progress/10", json={"step": 0, "status": "learned", "known_before": True}, headers=h)
+    await client.delete("/api/progress/10", headers=h)
+    pages = {p["page"] for p in (await client.get("/api/progress", headers=h)).json()}
+    assert pages == {2, 3}

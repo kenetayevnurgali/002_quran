@@ -65,6 +65,7 @@
       ${today && !today.review_done && (today.fresh.length + today.old.length) ? `<p class="hint">${esc(t("reviewFirstHint"))}</p>` : ""}
       ${lessonButton()}
       <button id="read" class="secondary">${esc(t("freeRead"))} · ${esc(t("surah", { name: SURAH.name[lang] }))}</button>
+      <button id="mypages" class="secondary">${esc(t("myPages"))}</button>
       <section class="card">
         <h2>${esc(t("settings"))}</h2>
         <label>${esc(t("language"))}
@@ -95,6 +96,111 @@
     document.getElementById("read").onclick = () => openPage(currentLessonPage() || clampPage(profile.start_page));
     const lb = document.getElementById("lesson");
     if (lb) lb.onclick = () => openLesson(currentLessonPage());
+    document.getElementById("mypages").onclick = () => renderPages();
+  }
+
+  // ---------- Back navigation ----------
+  // Top row on every inner screen: back to home, and the Arabic text size (A− / A+).
+  function backBar() {
+    return `<div class="topbar">
+      <button class="back" data-back="1">← ${esc(t("back"))}</button>
+      <span class="fontctl">
+        <button class="small secondary" data-font="-1" aria-label="${esc(t("fontSmaller"))}">A−</button>
+        <button class="small secondary" data-font="1" aria-label="${esc(t("fontBigger"))}">A+</button>
+      </span>
+    </div>`;
+  }
+
+  // Arabic text size, remembered on this device.
+  const FONT_STEPS = [0.85, 1, 1.15, 1.3, 1.5, 1.7, 1.9];
+  let fontStep = Math.max(0, Math.min(FONT_STEPS.length - 1, parseInt(localStorage.getItem("fontStep") || "2", 10)));
+  function applyFont() {
+    document.documentElement.style.setProperty("--ar-scale", FONT_STEPS[fontStep]);
+    fitMushaf();
+  }
+
+  async function goHome(note) {
+    stopAudio();
+    tg.BackButton && tg.BackButton.hide();
+    view.name = "home";
+    lesson = null;
+    review = null;
+    await loadToday();
+    renderHome(note);
+  }
+
+  root.addEventListener("click", (e) => {
+    if (!e.target.closest) return;
+    if (e.target.closest("[data-back]")) goHome();
+    const f = e.target.closest("[data-font]");
+    if (f) {
+      fontStep = Math.max(0, Math.min(FONT_STEPS.length - 1, fontStep + parseInt(f.dataset.font, 10)));
+      localStorage.setItem("fontStep", String(fontStep));
+      applyFont();
+    }
+  });
+
+  // ---------- My pages: fix mistakes, pick any page ----------
+  function renderPages(selected, note) {
+    stopAudio();
+    view.name = "pages";
+    tg.BackButton && tg.BackButton.show();
+    const buttons = [];
+    for (let p = SURAH.firstPage; p <= SURAH.lastPage; p++) {
+      const st = pageState(p);
+      const cls = !st ? "" : st.status === "learned" ? "learned" : "learning";
+      buttons.push(`<button class="pagebtn ${cls} ${p === selected ? "picked" : ""}" data-p="${p}">${p}</button>`);
+    }
+    const st = selected ? pageState(selected) : null;
+    const state = !st ? t("stNew") : st.status === "learned" ? (st.known_before ? t("stKnown") : t("stLearned")) : t("stLearning", { step: st.step + 1 });
+    root.innerHTML = `${backBar()}
+      <h1>${esc(t("myPages"))}</h1>
+      <p class="muted">${esc(t("myPagesHint"))}</p>
+      <div class="pages mypages">${buttons.join("")}</div>
+      <p class="hint"><span class="dot learned"></span> ${esc(t("stLearned"))} &nbsp; <span class="dot learning"></span> ${esc(t("stLearningShort"))}</p>
+      ${selected ? `
+      <section class="card">
+        <h2>${esc(t("page", { n: selected }))}</h2>
+        <p class="muted">${esc(state)}</p>
+        <div class="actions">
+          <button id="pg_learn">${esc(t("learnThis"))}</button>
+          ${!st || st.status !== "learned" ? `<button id="pg_known" class="secondary">${esc(t("iKnowThis"))}</button>` : ""}
+          ${st ? `<button id="pg_reset" class="secondary">${esc(t("resetMark"))}</button>` : ""}
+          <button id="pg_read" class="secondary">${esc(t("readThis"))}</button>
+        </div>
+      </section>` : ""}
+      <section class="card">
+        <h2>${esc(t("fixKnown"))}</h2>
+        <button id="pg_onb" class="secondary">${esc(t("fixKnownBtn"))}</button>
+      </section>
+      <p class="muted" id="note">${note ? esc(note) : ""}</p>`;
+    root.querySelectorAll(".pagebtn").forEach((b) => { b.onclick = () => renderPages(parseInt(b.dataset.p, 10)); });
+    document.getElementById("pg_onb").onclick = () => renderOnboarding();
+    if (!selected) return;
+    const fail = () => { document.getElementById("note").textContent = t("error"); };
+    document.getElementById("pg_learn").onclick = async () => {
+      try {
+        profile = await api("PATCH", "/api/me", { start_page: selected });
+        openLesson(selected);
+      } catch (e) { fail(); }
+    };
+    document.getElementById("pg_read").onclick = () => openPage(selected);
+    const known = document.getElementById("pg_known");
+    if (known) known.onclick = async () => {
+      try {
+        await api("PUT", "/api/progress/" + selected, { step: 0, status: "learned", known_before: true });
+        progress = await api("GET", "/api/progress");
+        renderPages(selected, t("saved"));
+      } catch (e) { fail(); }
+    };
+    const reset = document.getElementById("pg_reset");
+    if (reset) reset.onclick = async () => {
+      try {
+        await api("DELETE", "/api/progress/" + selected);
+        progress = await api("GET", "/api/progress");
+        renderPages(selected, t("saved"));
+      } catch (e) { fail(); }
+    };
   }
 
   async function save() {
@@ -128,7 +234,7 @@
       view.verses = await Q.fetchPage(page, null, window.localStorage);
       renderPage();
     } catch (e) {
-      root.innerHTML = `<p class="muted">${esc(t("textError"))}</p>`;
+      root.innerHTML = `${backBar()}<p class="muted">${esc(t("textError"))}</p>`;
     }
   }
 
@@ -144,7 +250,7 @@
         return `<div class="line">${words}</div>`;
       })
       .join("");
-    root.innerHTML = `
+    root.innerHTML = `${backBar()}
       <div class="pager">
         <button class="small" id="prev" ${view.page <= SURAH.firstPage ? "disabled" : ""}>${esc(t("prev"))}</button>
         <span>${esc(t("page", { n: view.page }))}</span>
@@ -167,7 +273,7 @@
     const m = root.querySelector(".mushaf");
     if (!m) return;
     const fit = () => {
-      let size = 24;
+      let size = 26 * (FONT_STEPS[fontStep] || 1);
       m.style.fontSize = size + "px";
       const overflow = () => [...m.querySelectorAll(".line")].some((l) => l.scrollWidth > l.clientWidth + 1);
       while (size > 11 && overflow()) { size -= 0.5; m.style.fontSize = size + "px"; }
@@ -241,16 +347,24 @@
   }
 
   // ---------- Onboarding ----------
+  // Last page of the "I already knew it" block (for prefilling the form).
+  function knownUntil() {
+    const known = progress.filter((p) => p.known_before).map((p) => p.page);
+    return known.length ? Math.max(...known) : (profile.start_page ? profile.start_page - 1 : 1);
+  }
+
   function renderOnboarding() {
     document.documentElement.lang = lang;
-    root.innerHTML = `
+    if (profile.start_page) { view.name = "onboarding"; tg.BackButton && tg.BackButton.show(); }
+    root.innerHTML = `${profile.start_page ? backBar() : ""}
       <h1>${esc(t("greeting", { name: profile.first_name }))}</h1>
       <p class="principle">${esc(t("principle"))}</p>
       <section class="card">
         <h2>${esc(t("onbTitle"))}</h2>
         <p>${esc(t("onbText"))}</p>
         <label>${esc(t("onbKnown"))}
-          <input id="known" type="number" min="1" max="${SURAH.lastPage}" inputmode="numeric" value="1">
+          <input id="known" type="number" min="1" max="${SURAH.lastPage}" inputmode="numeric" value="${knownUntil()}">
+          <span class="hint">${esc(t("onbKnownHint"))}</span>
         </label>
         <button id="go">${esc(t("onbStart"))}</button>
         <p class="muted" id="note"></p>
@@ -263,8 +377,7 @@
       try {
         profile = await api("POST", "/api/onboarding", { known_pages: known, start_page: start });
         progress = await api("GET", "/api/progress");
-        await loadToday();
-        renderHome();
+        await goHome(t("saved"));
       } catch (e) {
         document.getElementById("note").textContent = t("error");
       }
@@ -307,7 +420,7 @@
       lesson = { page, verses, steps, index, count: 0, peek: false, listened: false };
       renderLesson();
     } catch (e) {
-      root.innerHTML = `<p class="muted">${esc(t("textError"))}</p>`;
+      root.innerHTML = `${backBar()}<p class="muted">${esc(t("textError"))}</p>`;
     }
   }
 
@@ -358,7 +471,7 @@
         <button id="peek" class="secondary">${esc(lesson.peek ? t("hide") : t("peek"))}</button>`;
     }
     const pct = Math.round((lesson.index / lesson.steps.length) * 100);
-    root.innerHTML = `
+    root.innerHTML = `${backBar()}
       <div class="pager"><span>${esc(t("page", { n: lesson.page }))}</span>
         <span class="muted">${esc(t("stepOf", { i: lesson.index + 1, n: lesson.steps.length }))}</span></div>
       <div class="bar"><div style="width:${pct}%"></div></div>
@@ -408,7 +521,7 @@
     stopAudio();
     saveStep("learned");
     tg.HapticFeedback && tg.HapticFeedback.notificationOccurred("success");
-    root.innerHTML = `
+    root.innerHTML = `${backBar()}
       <section class="card center">
         <h2>${esc(t("pageLearned", { page: lesson.page }))}</h2>
         <button id="home">${esc(t("toHome"))}</button>
@@ -514,7 +627,7 @@
       review = { page, kind, verses, count: 0, peek: false };
       renderReview();
     } catch (e) {
-      root.innerHTML = `<p class="muted">${esc(t("textError"))}</p>`;
+      root.innerHTML = `${backBar()}<p class="muted">${esc(t("textError"))}</p>`;
     }
   }
 
@@ -529,7 +642,7 @@
          <button id="rate_easy">${esc(t("rateEasy"))}</button>
          <button id="rate_errors" class="secondary">${esc(t("rateErrors"))}</button>
          <button id="rate_forgot" class="secondary">${esc(t("rateForgot"))}</button>`;
-    root.innerHTML = `
+    root.innerHTML = `${backBar()}
       <div class="pager"><span>${esc(t("page", { n: review.page }))}</span>
         <span class="muted">${esc(review.kind === "fresh" ? t("fresh") : t("old"))}</span></div>
       <p class="instruction">${esc(t("rvInstruction", { page: review.page, n }))}</p>
@@ -564,8 +677,9 @@
     }
     tg.ready();
     tg.expand();
+    applyFont();
     if (tg.BackButton) {
-      tg.BackButton.onClick(async () => { stopAudio(); tg.BackButton.hide(); view.name = "home"; lesson = null; review = null; await loadToday(); renderHome(); });
+      tg.BackButton.onClick(() => goHome());
     }
     lang = (tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code || "").startsWith("kk") ? "kk" : "ru";
     root.innerHTML = `<p class="muted">${esc(t("loading"))}</p>`;

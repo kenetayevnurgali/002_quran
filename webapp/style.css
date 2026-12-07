@@ -1,3 +1,9 @@
+/* Madinah mushaf script (KFGQPC Uthmanic Script HAFS, King Fahd Quran Printing Complex). */
+@font-face {
+  font-family: "Uthmanic Hafs";
+  src: local("KFGQPC Uthmanic Script HAFS"), url("fonts/UthmanicHafs.woff2") format("woff2");
+  font-display: swap;
+}
 :root {
   --bg: var(--tg-theme-bg-color, #fff);
   --text: var(--tg-theme-text-color, #1c1c1c);
@@ -23,12 +29,12 @@ button { width: 100%; padding: 12px; font-size: 16px; border: 0; border-radius: 
 .pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
 button.small { width: auto; padding: 8px 12px; font-size: 14px; }
 button:disabled { opacity: .4; }
-.mushaf { font-family: "Amiri Quran", serif; font-size: 24px; line-height: 2.2; background: #fffdf5; color: #1c1c1c; border: 1px solid #e3d7b0; border-radius: 12px; padding: 10px 12px; }
+.mushaf { font-family: "Uthmanic Hafs", "Amiri Quran", serif; font-size: 24px; line-height: 2.2; background: #fffdf5; color: #1c1c1c; border: 1px solid #e3d7b0; border-radius: 12px; padding: 10px 12px; }
 .mushaf .line { text-align: justify; text-align-last: justify; white-space: nowrap; }
 .mushaf .w { cursor: pointer; border-radius: 6px; }
 .mushaf .w.end { color: #2e7d5b; }
 .mushaf .w.sel { background: #f6e7a8; }
-.arabic { font-family: "Amiri Quran", serif; font-size: 26px; line-height: 2.2; text-align: right; }
+.arabic { font-family: "Uthmanic Hafs", "Amiri Quran", serif; font-size: calc(32px * var(--ar-scale, 1.15)); line-height: 2.2; text-align: right; }
 .part { border-bottom: 1px dashed #ccc; padding: 6px 0; margin-bottom: 8px; }
 .part:last-of-type { border-bottom: 0; }
 button.secondary { background: transparent; color: var(--button); border: 1px solid var(--button); margin-top: 8px; }
@@ -49,3 +55,15 @@ label.check { display: flex; align-items: center; gap: 8px; color: var(--text); 
 label.check input { width: auto; margin: 0; }
 .actions button + button { margin-top: 8px; }
 p.small { font-size: 12px; word-break: break-all; }
+
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+button.back { width: auto; background: transparent; color: var(--button); padding: 6px 0; font-size: 16px; }
+.fontctl { display: flex; gap: 6px; }
+.fontctl button.secondary { margin-top: 0; min-width: 44px; }
+.mypages .pagebtn.learned { background: #2e7d5b; color: #fff; }
+.mypages .pagebtn.learning { background: #d9a520; color: #fff; }
+.mypages .pagebtn:not(.learned):not(.learning) { background: transparent; color: var(--button); border: 1px solid var(--button); }
+.mypages .pagebtn.picked { outline: 3px solid var(--text, #222); outline-offset: 1px; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: middle; }
+.dot.learned { background: #2e7d5b; }
+.dot.learning { background: #d9a520; }

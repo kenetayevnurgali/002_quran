@@ -1,0 +1,1 @@
+UthmanicHafs.woff2: KFGQPC Uthmanic Script HAFS (Madinah mushaf script) by the King Fahd Glorious Quran Printing Complex, https://fonts.qurancomplex.gov.sa. Free to use; distributed unmodified. Copy taken from github.com/quranwbw/qpc-fonts.

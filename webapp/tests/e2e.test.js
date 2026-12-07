@@ -40,6 +40,7 @@ async function fakeFetch(url, opts = {}) {
     return ok(server.profile);
   }
   const m = url.match(/\/api\/progress\/(\d+)$/);
+  if (m && method === "DELETE") { server.progress = server.progress.filter((p) => p.page !== +m[1]); return ok({ ok: true }); }
   if (m) {
     const page = +m[1]; let row = server.progress.find((p) => p.page === page);
     if (!row) { row = { page, known_before: false }; server.progress.push(row); }
@@ -113,4 +114,28 @@ test("check-in before the lesson, then review an old page", async () => {
   await click("rate_errors");
   assert.deepStrictEqual(server.reviews[0], { page: 2, rating: "errors", repeats: 2 });
   assert.match(pageBtn().textContent, /✓/);
+});
+
+test("my pages: fix the known pages, mark and unmark a page, go back, change text size", async () => {
+  await click("mypages");
+  assert.match(text(), /Мои страницы/);
+  win.document.querySelector('[data-back]').click(); await tick(); await tick();
+  assert.ok($("mypages"), "back returns home");
+  await click("mypages");
+  await click("pg_onb");
+  assert.strictEqual($("known").value, "7");
+  $("known").value = "8"; await click("go");
+  assert.strictEqual(server.profile.start_page, 9);
+  assert.match(text(), /Учить страницу 9/);
+  await click("mypages");
+  win.document.querySelector('.mypages [data-p="12"]').click(); await tick();
+  await click("pg_known");
+  assert.ok(server.progress.some((p) => p.page === 12 && p.known_before));
+  await click("pg_reset");
+  assert.ok(!server.progress.some((p) => p.page === 12));
+  win.document.querySelector('[data-font="1"]').click(); await tick();
+  assert.strictEqual(win.localStorage.getItem("fontStep"), "3");
+  await click("pg_learn");
+  assert.strictEqual(server.profile.start_page, 12);
+  assert.ok(win.document.querySelector(".instruction"), "lesson for page 12 opened");
 });
