@@ -915,12 +915,20 @@
     lang = (tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code || "").startsWith("kk") ? "kk" : "ru";
     root.innerHTML = `<p class="muted">${esc(t("loading"))}</p>`;
     try {
-      profile = await apiWithWake("POST", "/api/auth");
+      // The free server sleeps after ~15 idle minutes and needs up to a minute to wake up: say so.
+      const slow = setTimeout(() => {
+        root.innerHTML = `<p class="muted">${esc(t("waking"))}</p>`;
+      }, 3000);
+      try {
+        profile = await apiWithWake("POST", "/api/auth");
+      } finally {
+        clearTimeout(slow);
+      }
       lang = profile.language;
       const tz = -new Date().getTimezoneOffset();
       if (tz !== profile.tz_offset_minutes) profile = await api("PATCH", "/api/me", { tz_offset_minutes: tz });
-      progress = await api("GET", "/api/progress");
-      await loadToday();
+      const [p] = await Promise.all([api("GET", "/api/progress"), loadToday()]);
+      progress = p;
       if (!profile.start_page) renderOnboarding();
       else renderHome();
     } catch (e) {
@@ -931,5 +939,7 @@
     }
   }
 
+  // Wake the server as early as possible, while Telegram and the page are still starting.
+  try { fetch(window.APP_CONFIG.API_URL + "/health").catch(() => {}); } catch (e) { /* ignore */ }
   start();
 })();

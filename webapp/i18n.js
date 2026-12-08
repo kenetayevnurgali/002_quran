@@ -327,3 +327,5 @@ Object.assign(window.I18N.ru, { hint2s: "Подсказка на 2 секунд�
 Object.assign(window.I18N.kk, { hint2s: "2 секундтық көмек (қалды: {k})" });
 Object.assign(window.I18N.ru, { surahBaqarah: "Сура аль-Бакара", surahsJuz30: "Суры 30-го джуза" });
 Object.assign(window.I18N.kk, { surahBaqarah: "Бақара сүресі", surahsJuz30: "30-пара сүрелері" });
+Object.assign(window.I18N.ru, { waking: "Сервер просыпается после перерыва, это может занять до минуты…" });
+Object.assign(window.I18N.kk, { waking: "Сервер үзілістен кейін оянып жатыр, бұл бір минутқа дейін созылуы мүмкін…" });
