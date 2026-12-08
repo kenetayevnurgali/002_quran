@@ -374,3 +374,12 @@ Object.assign(window.I18N.kk, {
   briefGo: "Түсінікті, мәтінді көрсету",
   listenedCount: "Тыңдадым ({k}/{n})",
 });
+// Shown while the server wakes up (instead of "please wait").
+Object.assign(window.I18N.ru, {
+  hadithTr: "«Лучший из вас тот, кто изучил Коран и научил ему других».",
+  hadithSrc: "Передал Усман ибн Аффан, да будет доволен им Аллах. Аль-Бухари, хадис 5027.",
+});
+Object.assign(window.I18N.kk, {
+  hadithTr: "«Сендердің ең жақсыларың — Құранды үйреніп, оны басқаларға үйреткендер».",
+  hadithSrc: "Осман ибн Аффан (Алла оған разы болсын) жеткізген. Әл-Бұхари, 5027-хадис.",
+});

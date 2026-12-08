@@ -962,7 +962,13 @@
     try {
       // The free server sleeps after ~15 idle minutes and needs up to a minute to wake up: say so.
       const slow = setTimeout(() => {
-        root.innerHTML = `<p class="muted">${esc(t("waking"))}</p>`;
+        // While the free server wakes up: a hadith to reflect on, and a small "loading" line.
+        root.innerHTML = `<section class="card hadith center">
+          <div class="arabic" dir="rtl" lang="ar">خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ</div>
+          <p class="hadith-tr">${esc(t("hadithTr"))}</p>
+          <p class="muted">${esc(t("hadithSrc"))}</p>
+        </section>
+        <p class="muted center loading">${esc(t("loading"))}</p>`;
       }, 3000);
       try {
         profile = await apiWithWake("POST", "/api/auth");

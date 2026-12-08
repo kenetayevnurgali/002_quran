@@ -97,3 +97,8 @@ button.back { width: auto; background: transparent; color: var(--button); paddin
 .brief-text { font-size: 20px; font-weight: 600; line-height: 1.4; }
 ol.intro { padding-left: 22px; line-height: 1.5; }
 ol.intro li { margin-bottom: 8px; }
+.hadith { margin-top: 40px; }
+.hadith .arabic { text-align: center; font-size: calc(34px * var(--ar-scale, 1)); line-height: 1.9; }
+.hadith-tr { font-size: 18px; font-weight: 600; }
+.loading { animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .35; } }
