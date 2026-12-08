@@ -70,8 +70,8 @@ test("long ayah parts: read and recite each part, listen to the whole ayah once 
 test("short surahs: the surah is the unit; a long one is halved across pages, a short one is not", () => {
   const sv = (n, page, line) => ({ key: `78:${n}`, page, words: [w(`a${n}`, line), w(String(n), line, true)].map((x) => ({ ...x, page })) });
   const one = M.buildSteps([sv(1, 604, 3), sv(2, 604, 4)], 5, { bySurah: true }).map((s) => `${s.kind}:${s.scope}`);
-  // a very short surah (up to 3 lines) goes straight to its ayahs
-  assert.deepStrictEqual(one.slice(0, 2), ["read:unit", "listen:unit"]);
+  // even a very short surah starts with the whole surah: read ×5, listen ×5
+  assert.deepStrictEqual(one.slice(0, 4), ["read:surah", "listen:surah", "read:unit", "listen:unit"]);
   assert.ok(!one.some((x) => x.endsWith(":half") || x.endsWith(":segment")));
   assert.deepStrictEqual(one.slice(-3), ["read:surah", "listen:surah", "recite:surah"]);
   // like an-Naba: from the middle of page 582 to the middle of page 583, split by its own middle, not by page
@@ -91,4 +91,17 @@ test("halves: the first half ends with the ayah that ends on the 7th line or lat
   // an ayah ending exactly on line 7 closes the first half
   const vs2 = [pv(1, 1, 3), pv(2, 4, 7), pv(3, 8, 11), pv(4, 12, 15)];
   assert.deepStrictEqual(M.halves(vs2).map((h) => h.length), [2, 2]);
+});
+
+test("an-Naba (real Madinah layout, 20 lines on pages 582–583) is halved after ayah 22", () => {
+  const L = {1:[3,3],2:[3,3],3:[3,3],4:[4,4],5:[4,4],6:[4,4],7:[5,5],8:[5,5],9:[5,5],10:[6,6],11:[6,6],12:[6,7],13:[7,7],14:[7,8],15:[8,8],16:[8,9],17:[9,9],18:[9,10],19:[10,10],20:[10,11],21:[11,11],22:[11,12],23:[12,12],24:[12,12],25:[13,13],26:[13,13],27:[13,14],28:[14,14],29:[14,15],30:[15,15]};
+  const P = {31:[1,1],32:[1,1],33:[1,1],34:[1,2],35:[2,2],36:[2,3],37:[3,4],38:[4,5],39:[5,6],40:[6,7]};
+  const vs = [];
+  for (let n = 1; n <= 40; n++) {
+    const [page, [a, b]] = n <= 30 ? [582, L[n]] : [583, P[n]];
+    vs.push({ key: `78:${n}`, page, words: [w("x", a), w("y", b), w(String(n), b, true)].map((x) => ({ ...x, page })) });
+  }
+  const [h1, h2] = M.halves(vs);
+  assert.strictEqual(h1[h1.length - 1].key, "78:22");
+  assert.strictEqual(h2[0].key, "78:23");
 });
