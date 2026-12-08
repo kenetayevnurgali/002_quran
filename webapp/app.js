@@ -471,17 +471,27 @@
 
   // Shrinks the font until every mushaf line fits the screen width without wrapping,
   // so the page keeps its 15 lines like a printed mushaf.
+  // Mushaf lines are fitted to the screen width (shrinking the font if a line is too wide).
+  // Above the default text size (A+), the font keeps growing and the lines wrap instead,
+  // so A+ always makes the letters bigger; the page then scrolls.
+  const DEFAULT_STEP = 2;
   function fitMushaf() {
-    const m = root.querySelector(".mushaf");
-    if (!m) return;
-    const fit = () => {
-      let size = 26 * (FONT_STEPS[fontStep] || 1);
-      m.style.fontSize = size + "px";
-      const overflow = () => [...m.querySelectorAll(".line")].some((l) => l.scrollWidth > l.clientWidth + 1);
-      while (size > 11 && overflow()) { size -= 0.5; m.style.fontSize = size + "px"; }
-    };
-    fit();
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+    root.querySelectorAll(".mushaf").forEach((m) => {
+      const fit = () => {
+        m.classList.remove("wrap");
+        const base = Math.min(fontStep, DEFAULT_STEP);
+        let size = 26 * FONT_STEPS[base];
+        m.style.fontSize = size + "px";
+        const overflow = () => [...m.querySelectorAll(".line")].some((l) => l.scrollWidth > l.clientWidth + 1);
+        while (size > 11 && overflow()) { size -= 0.5; m.style.fontSize = size + "px"; }
+        if (fontStep > DEFAULT_STEP) {
+          m.classList.add("wrap");
+          m.style.fontSize = (size * FONT_STEPS[fontStep] / FONT_STEPS[DEFAULT_STEP]).toFixed(1) + "px";
+        }
+      };
+      fit();
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+    });
   }
 
   function renderPanel() {

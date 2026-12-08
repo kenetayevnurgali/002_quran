@@ -102,3 +102,4 @@ ol.intro li { margin-bottom: 8px; }
 .hadith-tr { font-size: 18px; font-weight: 600; }
 .loading { animation: pulse 1.4s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .35; } }
+.mushaf.wrap .line { white-space: normal; text-align: right; text-align-last: auto; }
