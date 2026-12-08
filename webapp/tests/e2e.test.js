@@ -42,6 +42,7 @@ async function fakeFetch(url, opts = {}) {
     server.progress = body.known_pages.map((p) => ({ page: p, status: "learned", step: 0, known_before: true }));
     return ok(server.profile);
   }
+  if (url.endsWith("/api/progress") && method === "DELETE") { server.progress = []; return ok({ ok: true }); }
   const m = url.match(/\/api\/progress\/(\d+)$/);
   if (m && method === "DELETE") { server.progress = server.progress.filter((p) => p.page !== +m[1]); return ok({ ok: true }); }
   if (m) {
@@ -243,4 +244,29 @@ test("language switch at the top of the home screen", async () => {
   assert.match(text(), /30-пара сүрелері/);
   win.document.querySelector('.langbar [data-lang="ru"]').click(); await tick(); await tick();
   assert.match(text(), /Мои страницы/);
+});
+
+test("start a page over (asks first), and reset all progress from settings", async () => {
+  server.progress.push({ page: 12, status: "learned", step: 0, known_before: false });
+  await click("mypages");
+  win.document.querySelector('.mypages [data-p="12"]').click(); await tick();
+  await click("pg_restart");
+  assert.match(text(), /Начать «Страница 12» заново\?|заново\?/);
+  await click("restart_no");
+  assert.ok(server.progress.some((p) => p.page === 12), "cancel keeps the page");
+  const introBefore = briefs.intro;
+  await click("pg_restart");
+  await click("restart_yes");
+  assert.ok(!server.progress.some((p) => p.page === 12 && p.status === "learned"), "mark removed");
+  assert.ok(briefs.intro > introBefore, "lesson starts from the very beginning (intro screen)");
+  assert.match(win.document.querySelector(".instruction").textContent, /всю страницу/);
+  win.document.querySelector('[data-back]').click(); await tick(); await tick();
+  assert.ok(server.progress.length > 0);
+  await click("reset_all");
+  await click("reset_all_no");
+  assert.ok(server.progress.length > 0, "cancel keeps everything");
+  await click("reset_all");
+  await click("reset_all_yes");
+  assert.deepStrictEqual(server.progress, []);
+  assert.match(text(), /Весь прогресс сброшен/);
 });

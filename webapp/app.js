@@ -92,10 +92,31 @@
         <button id="save">${esc(t("save"))}</button>
         <p class="hint">${esc(t("yourId", { id: profile.id }))}</p>
         <p class="muted" id="note">${note ? esc(note) : ""}</p>
+        <details class="testing">
+          <summary>${esc(t("testingTitle"))}</summary>
+          <p class="hint">${esc(t("resetAllHint"))}</p>
+          <div class="actions" id="reset_all_box"><button id="reset_all" class="secondary danger">${esc(t("resetAll"))}</button></div>
+        </details>
       </section>`;
     bindHome();
     document.getElementById("theme").onchange = (e) => { theme = e.target.value; localStorage.setItem("theme", theme); applyTheme(); };
     document.getElementById("save").onclick = save;
+    // Testing: forget all learned pages and surahs (asks first).
+    document.getElementById("reset_all").onclick = () => {
+      const box = document.getElementById("reset_all_box");
+      box.innerHTML = `<p class="confirm">${esc(t("resetAllAsk"))}</p>
+        <button id="reset_all_yes" class="danger">${esc(t("resetAllYes"))}</button>
+        <button id="reset_all_no" class="secondary">${esc(t("cancel"))}</button>`;
+      document.getElementById("reset_all_no").onclick = () => renderHome();
+      document.getElementById("reset_all_yes").onclick = async () => {
+        try {
+          await api("DELETE", "/api/progress");
+          progress = await api("GET", "/api/progress");
+          await loadToday();
+          renderHome(t("resetAllDone"));
+        } catch (e) { renderHome(t("error")); }
+      };
+    };
     document.getElementById("read").onclick = () => openPage(currentLessonPage() || clampPage(profile.start_page));
     const lb = document.getElementById("lesson");
     if (lb) lb.onclick = () => openLesson(currentLessonPage());
@@ -283,6 +304,7 @@
         <div class="actions">
           <button id="su_learn">${esc(st && st.status === "learning" ? t("continueThis") : t("learnSurah"))}</button>
           ${!st || st.status !== "learned" ? `<button id="su_known" class="secondary">${esc(t("iKnowSurah"))}</button>` : ""}
+          ${st ? `<button id="su_restart" class="secondary">${esc(t("restart"))}</button>` : ""}
           ${st ? `<button id="su_reset" class="secondary">${esc(t("resetMark"))}</button>` : ""}
           <button id="su_read" class="secondary">${esc(t("readThis"))}</button>
         </div>
@@ -312,12 +334,31 @@
         renderSurahs(selected, t("saved"));
       } catch (e) { fail(); }
     };
+    const restart = document.getElementById("su_restart");
+    if (restart) restart.onclick = () => askRestart(restart, selected, () => openLesson(selected), fail);
     const reset = document.getElementById("su_reset");
     if (reset) reset.onclick = async () => {
       try {
         await api("DELETE", "/api/progress/" + selected);
         progress = await api("GET", "/api/progress");
         renderSurahs(selected, t("saved"));
+      } catch (e) { fail(); }
+    };
+  }
+
+  // "Start over": asks right in the card, then removes the page's (or surah's) mark and lesson steps
+  // and opens its lesson from the first step. Review history is kept.
+  function askRestart(button, unit, open, fail) {
+    const box = button.closest(".actions");
+    box.innerHTML = `<p class="confirm">${esc(t("restartAsk", { name: unitTitle(unit) }))}</p>
+      <button id="restart_yes">${esc(t("restartYes"))}</button>
+      <button id="restart_no" class="secondary">${esc(t("cancel"))}</button>`;
+    document.getElementById("restart_no").onclick = () => (Q.isSurahUnit(unit) ? renderSurahs(unit) : renderPages(unit));
+    document.getElementById("restart_yes").onclick = async () => {
+      try {
+        await api("DELETE", "/api/progress/" + unit);
+        progress = progress.filter((p) => p.page !== unit);
+        await open();
       } catch (e) { fail(); }
     };
   }
@@ -347,6 +388,7 @@
         <div class="actions">
           <button id="pg_learn">${esc(t("learnThis"))}</button>
           ${!st || st.status !== "learned" ? `<button id="pg_known" class="secondary">${esc(t("iKnowThis"))}</button>` : ""}
+          ${st ? `<button id="pg_restart" class="secondary">${esc(t("restart"))}</button>` : ""}
           ${st ? `<button id="pg_reset" class="secondary">${esc(t("resetMark"))}</button>` : ""}
           <button id="pg_read" class="secondary">${esc(t("readThis"))}</button>
         </div>
@@ -375,6 +417,11 @@
         renderPages(selected, t("saved"));
       } catch (e) { fail(); }
     };
+    const restart = document.getElementById("pg_restart");
+    if (restart) restart.onclick = () => askRestart(restart, selected, async () => {
+      profile = await api("PATCH", "/api/me", { start_page: selected });
+      openLesson(selected);
+    }, fail);
     const reset = document.getElementById("pg_reset");
     if (reset) reset.onclick = async () => {
       try {

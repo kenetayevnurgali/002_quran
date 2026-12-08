@@ -308,6 +308,18 @@ def create_app(settings: Settings | None = None, telegram: TelegramClient | None
             await s.commit()
         return {"ok": True}
 
+    @app.delete("/api/progress")
+    async def reset_all(
+        user: Annotated[User, Depends(current_user)],
+        s: Annotated[AsyncSession, Depends(session)],
+    ):
+        """Testing: all page/surah marks and lesson steps are removed. Review and check-in history is kept."""
+        rows = (await s.execute(select(PageProgress).where(PageProgress.user_id == user.id))).scalars().all()
+        for row in rows:
+            await s.delete(row)
+        await s.commit()
+        return {"ok": True, "removed": len(rows)}
+
     @app.post("/api/onboarding", response_model=Profile)
     async def onboarding(
         body: Onboarding,

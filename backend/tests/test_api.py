@@ -224,6 +224,9 @@ async def test_onboarding_can_be_corrected_and_pages_reset(ctx):
     await client.delete("/api/progress/10", headers=h)
     pages = {p["page"] for p in (await client.get("/api/progress", headers=h)).json()}
     assert pages == {2, 3}
+    r = await client.delete("/api/progress", headers=h)
+    assert r.json()["removed"] == 2
+    assert (await client.get("/api/progress", headers=h)).json() == []
 
 
 async def test_admin_students_only_for_admin_ids(ctx):

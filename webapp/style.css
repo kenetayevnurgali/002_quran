@@ -103,3 +103,8 @@ ol.intro li { margin-bottom: 8px; }
 .loading { animation: pulse 1.4s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .35; } }
 .mushaf.wrap .line { white-space: normal; text-align: right; text-align-last: auto; }
+.confirm { font-weight: 600; }
+details.testing { margin-top: 20px; }
+details.testing summary { color: var(--hint); cursor: pointer; font-size: 14px; }
+button.danger { color: #b3261e; border-color: #b3261e; }
+button.danger:not(.secondary) { background: #b3261e; color: #fff; }
