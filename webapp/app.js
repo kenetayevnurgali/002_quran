@@ -619,7 +619,8 @@
       const steps = window.Method.buildSteps(verses, profile.repeats || 5, { bySurah: Q.isSurahUnit(page) });
       const st = pageState(page);
       const index = Math.min(st ? st.step : 0, steps.length - 1);
-      lesson = { page, verses, steps, index, count: 0, peek: false, listened: false };
+      // At the very start of a lesson, a screen first explains how the lesson works.
+      lesson = { page, verses, steps, index, count: 0, peek: false, listened: false, heard: 0, intro: index === 0 };
       renderLesson();
     } catch (e) {
       root.innerHTML = `${backBar()}<p class="muted">${esc(t("textError"))}</p>`;
@@ -654,8 +655,42 @@
     return `<div class="arabic" dir="rtl" lang="ar">${esc(text)}</div>`;
   }
 
+  // Read/listen for the whole page, a half or the whole surah: the instruction comes on its own screen first.
+  const BIG = ["page", "half", "segment", "surah"];
+  const needsBrief = (step) => BIG.includes(step.scope) && (step.kind === "read" || step.kind === "listen");
+
+  function renderIntro() {
+    const items = t(Q.isSurahUnit(lesson.page) ? "introStepsSurah" : "introSteps").split("\n")
+      .map((x) => `<li>${esc(x)}</li>`).join("");
+    root.innerHTML = `${backBar()}
+      <section class="card brief">
+        <h2>${esc(t("introTitle"))}</h2>
+        <ol class="intro">${items}</ol>
+        <p class="muted">${esc(t("introNote"))}</p>
+        <div class="actions"><button id="intro_go">${esc(t("introGo"))}</button></div>
+      </section>`;
+    document.getElementById("intro_go").onclick = () => { lesson.intro = false; renderLesson(); };
+  }
+
+  function renderBrief(step) {
+    const pct = Math.round((lesson.index / lesson.steps.length) * 100);
+    root.innerHTML = `${backBar()}
+      <div class="pager"><span>${esc(unitTitle(lesson.page))}</span>
+        <span class="muted">${esc(t("stepOf", { i: lesson.index + 1, n: lesson.steps.length }))}</span></div>
+      <div class="bar"><div style="width:${pct}%"></div></div>
+      <section class="card brief center">
+        <div class="brief-icon">${step.kind === "read" ? "📖" : "🎧"}</div>
+        <p class="brief-text">${esc(stepText(step))}</p>
+        <p class="muted">${esc(t(step.kind === "read" ? "briefRead" : "briefListen"))}</p>
+        <div class="actions"><button id="brief_go">${esc(t("briefGo"))}</button></div>
+      </section>`;
+    document.getElementById("brief_go").onclick = () => { lesson.briefed = true; renderLesson(); };
+  }
+
   function renderLesson(note) {
+    if (lesson.intro) return renderIntro();
     const step = lesson.steps[lesson.index];
+    if (needsBrief(step) && !lesson.briefed) return renderBrief(step);
     const n = step.count;
     let actions = "";
     if (step.kind === "read" || step.kind === "recite") {
@@ -669,7 +704,8 @@
       }
     } else if (step.kind === "listen") {
       const playing = playback && playback.lesson;
-      actions = `<button id="play">${esc(playing ? t("stop") : t("play") + " ×" + n)}</button>`;
+      actions = `<p class="counter">${esc(t("listenedCount", { k: lesson.heard || 0, n }))}</p>
+        <button id="play">${esc(playing ? t("stop") : t("play") + " ×" + n)}</button>`;
       if (lesson.listened) actions += `<button id="next">${esc(t("next"))}</button>`;
     }
     const pct = Math.round((lesson.index / lesson.steps.length) * 100);
@@ -680,8 +716,8 @@
       ${ayahPicker(step)}
       <p class="instruction">${esc(stepText(step))}</p>
       ${stepTextHtml(step)}
-      <div class="actions">${actions}</div>
-      <p class="muted center" id="status">${note ? esc(note) : ""}</p>`;
+      <div class="actions sticky">${actions}
+        <p class="muted center" id="status">${note ? esc(note) : ""}</p></div>`;
     fitMushaf();
     const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
     on("count", () => { lesson.count += 1; tg.HapticFeedback && tg.HapticFeedback.impactOccurred("light"); renderLesson(); });
@@ -731,6 +767,8 @@
     lesson.hints = 0;
     lesson.peek = false;
     lesson.listened = false;
+    lesson.heard = 0;
+    lesson.briefed = false;
     saveStep("learning");
     renderLesson();
   }
@@ -770,12 +808,17 @@
     const status = () => {
       const el = document.getElementById("status");
       if (el) el.textContent = t("playing", { i: Math.floor(i / step.keys.length) + 1, n: step.count });
+      // Each full pass over the step's ayahs is one "listened" repetition.
+      lesson.heard = Math.floor(i / step.keys.length);
+      const c = root.querySelector(".counter");
+      if (c) c.textContent = t("listenedCount", { k: lesson.heard, n: step.count });
     };
     const playNext = () => {
       if (!playback) return;
       if (i >= queue.length) {
         playback = null;
         lesson.listened = true;
+        lesson.heard = step.count;
         renderLesson(t("done", { n: step.count }));
         return;
       }

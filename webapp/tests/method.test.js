@@ -70,7 +70,8 @@ test("long ayah parts: read and recite each part, listen to the whole ayah once 
 test("short surahs: the surah is the unit; a long one is halved across pages, a short one is not", () => {
   const sv = (n, page, line) => ({ key: `78:${n}`, page, words: [w(`a${n}`, line), w(String(n), line, true)].map((x) => ({ ...x, page })) });
   const one = M.buildSteps([sv(1, 604, 3), sv(2, 604, 4)], 5, { bySurah: true }).map((s) => `${s.kind}:${s.scope}`);
-  assert.deepStrictEqual(one.slice(0, 2), ["read:surah", "listen:surah"]);
+  // a very short surah (up to 3 lines) goes straight to its ayahs
+  assert.deepStrictEqual(one.slice(0, 2), ["read:unit", "listen:unit"]);
   assert.ok(!one.some((x) => x.endsWith(":half") || x.endsWith(":segment")));
   assert.deepStrictEqual(one.slice(-3), ["read:surah", "listen:surah", "recite:surah"]);
   // like an-Naba: from the middle of page 582 to the middle of page 583, split by its own middle, not by page
@@ -80,4 +81,14 @@ test("short surahs: the surah is the unit; a long one is halved across pages, a 
   assert.deepStrictEqual(halvesKeys, ["78:1,78:2,78:3", "78:4,78:5,78:6"]);
   assert.ok(!steps.some((s) => s.scope === "segment"));
   assert.deepStrictEqual(steps.slice(0, 2).map((s) => s.scope), ["surah", "surah"]);
+});
+
+test("halves: the first half ends with the ayah that ends on the 7th line or later", () => {
+  const pv = (n, a, b) => ({ key: `2:${n}`, page: 5, words: [w(`a${n}`, a), w(`b${n}`, b), w(String(n), b, true)].map((x) => ({ ...x, page: 5 })) });
+  // ayah 3 runs from line 5 to line 9, across the middle: it stays in the first half
+  const vs = [pv(1, 1, 2), pv(2, 3, 4), pv(3, 5, 9), pv(4, 10, 12), pv(5, 13, 15)];
+  assert.deepStrictEqual(M.halves(vs).map((h) => h.map((v) => v.key)), [["2:1", "2:2", "2:3"], ["2:4", "2:5"]]);
+  // an ayah ending exactly on line 7 closes the first half
+  const vs2 = [pv(1, 1, 3), pv(2, 4, 7), pv(3, 8, 11), pv(4, 12, 15)];
+  assert.deepStrictEqual(M.halves(vs2).map((h) => h.length), [2, 2]);
 });

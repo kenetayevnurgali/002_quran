@@ -65,7 +65,17 @@ for (const f of ["i18n.js", "quran.js", "method.js", "app.js"]) win.eval(src(f))
 const tick = () => new Promise((r) => setTimeout(r, 5));
 const $ = (id) => win.document.getElementById(id);
 const text = () => win.document.getElementById("app").textContent.replace(/\s+/g, " ").trim();
-const click = async (id) => { if (!$(id)) throw new Error("no #" + id + " in: " + text().slice(0, 200)); $(id).click(); await tick(); await tick(); };
+// Instruction screens (lesson intro, "read/listen 5 times" before page or half text) are passed by tapping through.
+const briefs = { intro: 0, brief: 0 };
+const skipBriefs = async () => {
+  for (let k = 0; k < 3; k++) {
+    const b = $("intro_go") || $("brief_go");
+    if (!b) return;
+    briefs[b.id === "intro_go" ? "intro" : "brief"] += 1;
+    b.click(); await tick();
+  }
+};
+const click = async (id) => { await skipBriefs(); if (!$(id)) throw new Error("no #" + id + " in: " + text().slice(0, 200)); $(id).click(); await tick(); await tick(); await skipBriefs(); };
 
 test("onboarding, full lesson with a mistake, page saved as learned", async () => {
   await tick(); await tick();
@@ -106,6 +116,8 @@ test("onboarding, full lesson with a mistake, page saved as learned", async () =
 });
 
 test("check-in before the lesson, then review an old page", async () => {
+  assert.ok(briefs.intro >= 1, "lesson intro screen shown");
+  assert.ok(briefs.brief >= 4, "separate instruction screens for page and halves");
   await click("home"); // from the "page learned" screen
   assert.match(text(), /Перед уроком/);
   const pick = (q, b) => win.document.querySelector(`.choices[data-q="${q}"] .choice[data-b="${b}"]`).click();

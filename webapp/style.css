@@ -86,3 +86,14 @@ button.back { width: auto; background: transparent; color: var(--button); paddin
 .langbar { display: flex; justify-content: flex-end; gap: 6px; margin-bottom: 8px; }
 .langbar button { min-height: 40px; background: transparent; color: var(--button); border: 1px solid var(--button); }
 .langbar button.on { background: var(--button); color: var(--button-text); }
+
+/* Lesson: page text scrolls, the counter stays at the bottom of the screen. */
+.actions.sticky { position: sticky; bottom: 0; z-index: 5; background: var(--bg); padding: 10px 0 calc(10px + env(safe-area-inset-bottom)); margin-top: 12px; box-shadow: 0 -8px 12px -8px rgba(0,0,0,.25); }
+.actions.sticky #status { margin: 6px 0 0; min-height: 1em; }
+.counter { text-align: center; font-weight: 600; margin: 0 0 8px; }
+/* Instruction screens */
+.brief { margin-top: 24px; }
+.brief-icon { font-size: 44px; }
+.brief-text { font-size: 20px; font-weight: 600; line-height: 1.4; }
+ol.intro { padding-left: 22px; line-height: 1.5; }
+ol.intro li { margin-bottom: 8px; }

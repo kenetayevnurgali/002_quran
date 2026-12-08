@@ -3,27 +3,25 @@
 (function (root) {
   const Q = typeof module !== "undefined" && module.exports ? require("./quran.js") : root.Quran;
 
-  // Splits the page's verses into two halves by mushaf line, keeping each verse whole.
+  // Splits the text into two halves, keeping each verse whole: the first half ends with the ayah that
+  // ends on the 7th line of the text or later (a long ayah crossing the middle stays in the first half).
   // A surah can cross pages, so a line's position counts the page too (15 lines a page).
   const pos = (w) => (w.page || 0) * 15 + w.line;
+  const HALF_LINES = 7;
   function halves(verses) {
     if (verses.length < 2) return [verses];
-    const lines = verses.flatMap((v) => v.words.map(pos));
-    const mid = (Math.min(...lines) + Math.max(...lines)) / 2;
-    const first = verses.filter((v) => pos(v.words[0]) <= mid);
-    const second = verses.filter((v) => pos(v.words[0]) > mid);
-    if (!first.length || !second.length) {
-      const cut = Math.ceil(verses.length / 2);
-      return [verses.slice(0, cut), verses.slice(cut)];
-    }
-    return [first, second];
+    const start = Math.min(...verses.flatMap((v) => v.words.map(pos)));
+    const lastLine = (v) => Math.max(...v.words.map(pos));
+    let cut = verses.findIndex((v) => lastLine(v) >= start + HALF_LINES - 1) + 1;
+    if (cut <= 0 || cut >= verses.length) cut = Math.ceil(verses.length / 2);
+    return [verses.slice(0, cut), verses.slice(cut)];
   }
 
   // A unit is what is memorized at once: a whole ayah, or one part of a long ayah.
   function units(verses) {
     const out = [];
     for (const v of verses) {
-      const parts = Q.splitVerse(v);
+      const parts = Q.splitVerse(v, 3, 4); // parts of about 3–4 lines
       // The last part ends with the ayah-end sign and number, so readers see where the ayah ends.
       const endWord = v.words.find((w) => w.end);
       if (endWord) parts[parts.length - 1] = parts[parts.length - 1].concat([endWord]);
@@ -60,6 +58,7 @@
 
   // Halves are used when the text is long enough to need them (a full page has 15 lines).
   const SPLIT_FROM_LINES = 8;
+  const SHORT_LINES = 3;
 
   function familiarize(steps, scope, keys, count, extra) {
     steps.push({ kind: "read", scope, keys, count, ...extra });
@@ -102,7 +101,8 @@
   // One page of text (a mushaf page, or a surah's part on one page): familiarize, halves, join.
   function pagePlan(steps, verses, count, state, scope, extra) {
     const keys = verses.map((v) => v.key);
-    familiarize(steps, scope, keys, count, extra);
+    // A very short surah (up to 3 lines) goes straight to its ayahs.
+    if (!(scope === "surah" && lineCount(verses) <= SHORT_LINES)) familiarize(steps, scope, keys, count, extra);
     const hs = lineCount(verses) >= SPLIT_FROM_LINES ? halves(verses) : [verses];
     if (hs.length > 1) {
       hs.forEach((half, h) => {
