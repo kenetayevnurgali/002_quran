@@ -4,12 +4,14 @@
   const Q = typeof module !== "undefined" && module.exports ? require("./quran.js") : root.Quran;
 
   // Splits the page's verses into two halves by mushaf line, keeping each verse whole.
+  // A surah can cross pages, so a line's position counts the page too (15 lines a page).
+  const pos = (w) => (w.page || 0) * 15 + w.line;
   function halves(verses) {
     if (verses.length < 2) return [verses];
-    const lines = verses.flatMap((v) => v.words.map((w) => w.line));
+    const lines = verses.flatMap((v) => v.words.map(pos));
     const mid = (Math.min(...lines) + Math.max(...lines)) / 2;
-    const first = verses.filter((v) => v.words[0].line <= mid);
-    const second = verses.filter((v) => v.words[0].line > mid);
+    const first = verses.filter((v) => pos(v.words[0]) <= mid);
+    const second = verses.filter((v) => pos(v.words[0]) > mid);
     if (!first.length || !second.length) {
       const cut = Math.ceil(verses.length / 2);
       return [verses.slice(0, cut), verses.slice(cut)];
@@ -126,28 +128,13 @@
     return groups;
   }
 
-  // opts.bySurah: the verses are a whole short surah. A surah on one page is planned like a page; a surah
-  // on two pages gets the page plan for each of its page parts, then the whole surah at the end.
+  // opts.bySurah: the verses are a whole short surah (78–114). The surah is the unit, never the mushaf page
+  // (those pages mix the end of one surah and the start of the next): the surah is planned like a page,
+  // and a surah of about 8 lines or more is split into two halves of its own.
   function buildSteps(verses, count = 5, opts = {}) {
     const steps = [];
     const state = { index: 0 };
-    let scope = "page";
-    if (opts.bySurah) {
-      scope = "surah";
-      const parts = byPage(verses);
-      if (parts.length > 1) {
-        parts.forEach((part) => {
-          const keys = pagePlan(steps, part, count, state, "segment", { page: part[0].page });
-          steps.push({ kind: "read", scope: "segment", page: part[0].page, keys, count });
-          steps.push({ kind: "listen", scope: "segment", page: part[0].page, keys, count });
-          steps.push({ kind: "recite", scope: "segment", page: part[0].page, keys, count: 1 });
-        });
-        const all = verses.map((v) => v.key);
-        familiarize(steps, "surah", all, count, {});
-        steps.push({ kind: "recite", scope: "surah", keys: all, count: 1 });
-        return steps;
-      }
-    }
+    const scope = opts.bySurah ? "surah" : "page";
     const keys = pagePlan(steps, verses, count, state, scope, {});
     familiarize(steps, scope, keys, count, {});
     steps.push({ kind: "recite", scope, keys, count: 1 });

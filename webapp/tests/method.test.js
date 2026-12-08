@@ -67,16 +67,17 @@ test("long ayah parts: read and recite each part, listen to the whole ayah once 
   assert.strictEqual(steps[steps.length - 1].unit.text, "a b ۚ c d ۖ e f g ٢٨٢");
 });
 
-test("short surahs: one page is planned like a page without halves; two pages get a plan per page, then the surah", () => {
-  const sv = (n, page) => ({ key: `79:${n}`, page, words: [w(`a${n}`, n), w(String(n), n, true)] });
-  const one = M.buildSteps([sv(1, 604), sv(2, 604)], 5, { bySurah: true }).map((s) => `${s.kind}:${s.scope}`);
+test("short surahs: the surah is the unit; a long one is halved across pages, a short one is not", () => {
+  const sv = (n, page, line) => ({ key: `78:${n}`, page, words: [w(`a${n}`, line), w(String(n), line, true)].map((x) => ({ ...x, page })) });
+  const one = M.buildSteps([sv(1, 604, 3), sv(2, 604, 4)], 5, { bySurah: true }).map((s) => `${s.kind}:${s.scope}`);
   assert.deepStrictEqual(one.slice(0, 2), ["read:surah", "listen:surah"]);
   assert.ok(!one.some((x) => x.endsWith(":half") || x.endsWith(":segment")));
   assert.deepStrictEqual(one.slice(-3), ["read:surah", "listen:surah", "recite:surah"]);
-  const two = M.buildSteps([sv(1, 583), sv(2, 583), sv(3, 584), sv(4, 584)], 5, { bySurah: true });
-  const k = two.map((s) => `${s.kind}:${s.scope}`);
-  const chains = two.filter((s) => s.scope === "chain" && s.kind === "read").map((s) => s.keys.join(","));
-  assert.deepStrictEqual(chains, ["79:1,79:2", "79:3,79:4"], "the chain starts again on the new page");
-  assert.deepStrictEqual(k.slice(0, 2), ["read:segment", "listen:segment"]);
-  assert.deepStrictEqual(k.slice(-6), ["read:segment", "listen:segment", "recite:segment", "read:surah", "listen:surah", "recite:surah"]);
+  // like an-Naba: from the middle of page 582 to the middle of page 583, split by its own middle, not by page
+  const naba = [sv(1, 582, 3), sv(2, 582, 8), sv(3, 582, 14), sv(4, 583, 2), sv(5, 583, 6), sv(6, 583, 10)];
+  const steps = M.buildSteps(naba, 5, { bySurah: true });
+  const halvesKeys = steps.filter((s) => s.scope === "half" && s.kind === "read").map((s) => s.keys.join(","));
+  assert.deepStrictEqual(halvesKeys, ["78:1,78:2,78:3", "78:4,78:5,78:6"]);
+  assert.ok(!steps.some((s) => s.scope === "segment"));
+  assert.deepStrictEqual(steps.slice(0, 2).map((s) => s.scope), ["surah", "surah"]);
 });
