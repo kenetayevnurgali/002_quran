@@ -628,10 +628,9 @@
 
   function stepText(step) {
     const n = step.count;
-    if (step.scope === "page") return t(step.kind === "read" ? "st_read_page" : "st_listen_page", { n });
-    if (step.scope === "half") return t(step.kind === "read" ? "st_read_half" : "st_listen_half", { h: step.half, n });
-    if (step.scope === "segment") return t(step.kind === "read" ? "st_read_segment" : "st_listen_segment", { p: step.page, n });
-    if (step.scope === "surah") return t(step.kind === "read" ? "st_read_surah" : "st_listen_surah", { n });
+    if (["page", "half", "segment", "surah"].includes(step.scope)) {
+      return t(`st_${step.kind}_${step.scope}`, { h: step.half, p: step.page, n });
+    }
     if (step.scope === "chain") return t("st_chain_" + step.kind, { from: step.from.key, key: step.to.key, n });
     const u = step.unit;
     const v = { p: u.part, pp: u.parts, key: u.key, n };
@@ -641,6 +640,7 @@
 
   function stepTextHtml(step) {
     if (["page", "half", "segment", "surah"].includes(step.scope)) {
+      if (step.kind === "recite" && !lesson.peek) return `<div class="hidden-text">…</div>`;
       const keys = new Set(step.keys);
       const verses = lesson.verses.filter((v) => keys.has(v.key));
       const lines = Q.pageLines(verses)
@@ -700,7 +700,9 @@
     });
     on("miss", () => {
       // Back to reading the same text again (this ayah, or this chain).
-      const back = lesson.steps.findIndex((s, i) => i < lesson.index && s.kind === "read" && s.scope === step.scope && s.index === step.index);
+      const same = (s) => s.kind === "read" && s.scope === step.scope && s.keys.join() === step.keys.join() && s.index === step.index;
+      let back = -1;
+      for (let i = lesson.index - 1; i >= 0; i--) if (same(lesson.steps[i])) { back = i; break; }
       goTo(back >= 0 ? back : lesson.index);
     });
     on("play", () => (playback ? stopAudio() || renderLesson() : playLesson(step)));

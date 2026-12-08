@@ -85,14 +85,20 @@ test("onboarding, full lesson with a mistake, page saved as learned", async () =
     else if ($("count")) { while ($("count")) await click("count"); await click("next"); }
     else if ($("play")) { await click("play"); for (let k = 0; k < 20 && !$("next"); k++) await tick(); await click("next"); }
   }
-  assert.strictEqual(steps[0], "Прочитайте аят 2:49 вслух 2 раз.");
-  assert.strictEqual(steps.length, 17); // 15 steps (incl. chain 2:49–2:50) + read and recite of 2:50 again after the mistake
-  assert.match(steps[1], /Расскажите аят 2:49 наизусть, не глядя, 2 раз/);
-  assert.match(steps[2], /Послушайте аят 2:49/);
-  assert.match(steps[3], /1-ю половину/);
-  assert.match(steps[steps.length - 1], /всю страницу/);
-  // listening to the first ayah plays only that ayah, 2 times
-  assert.deepStrictEqual(played.slice(0, 2), Array(2).fill("https://everyayah.com/data/Muhammad_Ayyoub_128kbps/002049.mp3"));
+  // page (read, listen) → half 1 (read, listen) → 2:49 (read, listen, recite) → recite half 1 → half 2 … → page (read, listen, recite)
+  assert.match(steps[0], /Прочитайте всю страницу/);
+  assert.match(steps[1], /всю страницу/);
+  assert.match(steps[2], /1-ю половину/);
+  assert.strictEqual(steps[4], "Прочитайте аят 2:49 вслух 2 раз.");
+  assert.match(steps[5], /Послушайте аят 2:49/);
+  assert.match(steps[6], /Расскажите аят 2:49 наизусть/);
+  assert.match(steps[7], /Расскажите 1-ю половину страницы наизусть/);
+  assert.strictEqual(steps.length, 20); // 17 steps + read, listen and recite of 2:50 again after the mistake
+  assert.match(steps[steps.length - 1], /Расскажите всю страницу наизусть/);
+  // listening to the page plays both ayahs; listening to 2:49 alone plays only it
+  const u49 = "https://everyayah.com/data/Muhammad_Ayyoub_128kbps/002049.mp3";
+  assert.deepStrictEqual(played.slice(0, 4), [u49, u49.replace("049", "050"), u49, u49.replace("049", "050")]);
+  assert.deepStrictEqual(played.slice(6, 8), [u49, u49]);
   assert.match(text(), /Страница 8 выучена/);
   assert.strictEqual(played[0], "https://everyayah.com/data/Muhammad_Ayyoub_128kbps/002049.mp3");
   const row = server.progress.find((p) => p.page === 8);
@@ -153,10 +159,11 @@ test("my pages: fix the known pages, mark and unmark a page, go back, change tex
   await click("pg_learn");
   assert.strictEqual(server.profile.start_page, 12);
   assert.ok(win.document.querySelector(".instruction"), "lesson for page 12 opened");
-  assert.ok(!win.document.querySelector(".mushaf"), "only one ayah is shown, not the page");
+  assert.match(win.document.querySelector(".instruction").textContent, /всю страницу/, "the lesson starts with the whole page");
   assert.strictEqual(win.document.querySelectorAll(".ayahbtn").length, 2);
   win.document.querySelector('.ayahbtn[data-key="2:50"]').click(); await tick();
   assert.match(win.document.querySelector(".instruction").textContent, /аят 2:50/);
+  assert.ok(!win.document.querySelector(".mushaf"), "an ayah step shows only that ayah");
   assert.ok(win.document.querySelector('.ayahbtn.on[data-key="2:50"]'));
 });
 
@@ -169,7 +176,7 @@ test("students screen for the admin", async () => {
   assert.match(text(), /Ученики \(1\)/);
   assert.match(text(), /@drug/);
   assert.match(text(), /2–5, 7/);
-  assert.match(text(), /Страница 8, шаг 2 из 15 · Расскажите аят 2:49/);
+  assert.match(text(), /Страница 8, шаг 2 из 17 · Прослушайте всю страницу/);
   assert.match(text(), /1-5/);
 });
 
@@ -197,6 +204,11 @@ test("short surahs: list in either order, learn an-Nas as one unit, continue fro
 
 test("hint in a from-memory step shows the text for 2 seconds only", async () => {
   await click("surah_continue");
+  win.document.querySelector('.ayahbtn[data-key="2:49"]').click(); await tick();
+  while ($("count")) await click("count");
+  await click("next");
+  await click("play"); for (let k = 0; k < 20 && !$("next"); k++) await tick();
+  await click("next");
   assert.match(win.document.querySelector(".instruction").textContent, /наизусть/);
   assert.ok(win.document.querySelector(".hidden-text"));
   await click("peek");

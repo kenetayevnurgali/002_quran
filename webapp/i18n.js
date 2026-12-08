@@ -329,3 +329,25 @@ Object.assign(window.I18N.ru, { surahBaqarah: "Сура аль-Бакара", su
 Object.assign(window.I18N.kk, { surahBaqarah: "Бақара сүресі", surahsJuz30: "30-пара сүрелері" });
 Object.assign(window.I18N.ru, { waking: "Сервер просыпается после перерыва, это может занять до минуты…" });
 Object.assign(window.I18N.kk, { waking: "Сервер үзілістен кейін оянып жатыр, бұл бір минутқа дейін созылуы мүмкін…" });
+
+// The sister's order (2026-12-08): recite once; halves and the page are also recited from memory once.
+Object.assign(window.I18N.ru, {
+  st_read_page: "Прочитайте всю страницу вслух {n} раз, глядя в текст.",
+  st_recite_page: "Расскажите всю страницу наизусть, не глядя, 1 раз.",
+  st_recite_half: "Расскажите {h}-ю половину страницы наизусть, не глядя, 1 раз.",
+  st_recite_segment: "Расскажите часть суры на странице {p} наизусть, 1 раз.",
+  st_recite_surah: "Расскажите всю суру наизусть, не глядя, 1 раз.",
+  st_recite_unit: "Расскажите аят {key} наизусть, не глядя (можно подсказку).",
+  st_recite_part: "Расскажите часть {p} из {pp} аята {key} наизусть, не глядя (можно подсказку).",
+  st_chain_recite: "Расскажите вместе аяты {from} – {key} наизусть, не глядя.",
+});
+Object.assign(window.I18N.kk, {
+  st_read_page: "Бүкіл бетті мәтінге қарап, дауыстап {n} рет оқыңыз.",
+  st_recite_page: "Бүкіл бетті қарамай, жатқа 1 рет айтыңыз.",
+  st_recite_half: "Беттің {h}-жартысын қарамай, жатқа 1 рет айтыңыз.",
+  st_recite_segment: "Сүренің {p}-беттегі бөлігін жатқа 1 рет айтыңыз.",
+  st_recite_surah: "Бүкіл сүрені қарамай, жатқа 1 рет айтыңыз.",
+  st_recite_unit: "{key} аятты қарамай, жатқа айтыңыз (көмек алуға болады).",
+  st_recite_part: "{key} аяттың {pp} бөлігінің {p}-сін қарамай, жатқа айтыңыз (көмек алуға болады).",
+  st_chain_recite: "{from} – {key} аяттарды бірге қарамай, жатқа айтыңыз.",
+});
