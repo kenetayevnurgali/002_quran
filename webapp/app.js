@@ -933,7 +933,7 @@
       <p class="instruction">${esc(Q.isSurahUnit(review.page) ? t("rvInstructionSurah", { name: unitTitle(review.page), n }) : t("rvInstruction", { page: review.page, n }))}</p>
       ${review.peek ? `<div class="mushaf" dir="rtl" lang="ar">${lines}</div>` : `<div class="hidden-text">…</div>`}
       <button id="rv_peek" class="secondary">${esc(review.peek ? t("hideText") : t("showText"))}</button>
-      <div class="actions">${actions}</div>
+      <div class="actions sticky">${actions}</div>
       <p class="muted center" id="status">${note ? esc(note) : ""}</p>`;
     fitMushaf();
     const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
