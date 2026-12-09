@@ -287,3 +287,31 @@ test("Сура аль-Бакара: the page screen is the lesson itself, with t
   assert.match(win.document.querySelector(".instruction").textContent, /Прослушайте всю страницу/);
   assert.match(text(), /Прослушано 0 из 2|0 \/ 2|0\/2/);
 });
+
+test("listening: pause keeps the place (no restart); owner sees a test-only skip button", async () => {
+  const wasAdmin = server.profile.is_admin;
+  server.profile.is_admin = false;
+  // We are on the page's listening step (previous test). Pause right after the start, then go on.
+  const before = played.length;
+  $("play").click(); $("play").click(); await tick();
+  assert.match($("play").textContent, /Продолжить/);
+  $("play").click();
+  for (let k = 0; k < 30 && !$("next"); k++) await tick();
+  assert.ok($("next"), "listening finished");
+  // 1 start + resume of the same ayah + the other 3 (2 ayahs × 2 repetitions): not started over.
+  assert.strictEqual(played.length - before, 5);
+  assert.strictEqual(played[before], played[before + 1], "resumes the paused ayah");
+  assert.ok(!$("heard_test"), "no test button for a normal user");
+  server.profile.is_admin = true;
+  await click("next"); // half 1: read
+  while ($("count")) await click("count");
+  await click("next"); // half 1: listen
+  assert.match($("heard_test").textContent, /Прослушал \(0\/2\)/);
+  const n0 = played.length;
+  $("heard_test").click(); await tick();
+  assert.ok(!$("next"));
+  $("heard_test").click(); await tick();
+  assert.ok($("next") && !$("heard_test"), "after 2 test taps the step is done");
+  assert.strictEqual(played.length, n0, "nothing played");
+  server.profile.is_admin = wasAdmin;
+});
