@@ -108,3 +108,4 @@ details.testing { margin-top: 20px; }
 details.testing summary { color: var(--hint); cursor: pointer; font-size: 14px; }
 button.danger { color: #b3261e; border-color: #b3261e; }
 button.danger:not(.secondary) { background: #b3261e; color: #fff; }
+.mushaf .line.basmala { text-align: center; text-align-last: center; word-spacing: .4em; }

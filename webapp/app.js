@@ -488,6 +488,9 @@
   }
 
   function renderPage() {
+    const mode = pageLessonMode(view.page);
+    const lesson0 = mode === "start", cont = mode === "continue";
+    const n = profile.repeats || 5;
     const lines = Q.pageLines(view.verses)
       .map((l) => {
         const words = l.items
@@ -496,24 +499,53 @@
             return `<span class="w ${cls}" data-key="${w.verseKey}">${esc(w.text)}</span>`;
           })
           .join(" ");
-        return `<div class="line">${words}</div>`;
+        return `<div class="${lineClass(l)}">${words}</div>`;
       })
       .join("");
     root.innerHTML = `${backBar()}
       <div class="pager">
-        <button class="small" id="prev" ${view.page <= pageBounds(view.page)[0] ? "disabled" : ""}>${esc(t("prev"))}</button>
+        <button class="small" id="prev" ${view.page <= pageBounds(view.page)[0] ? "disabled" : ""}>${esc(t("pagePrev", { n: view.page - 1 }))}</button>
         <span>${esc(t("page", { n: view.page }))}</span>
-        <button class="small" id="next" ${view.page >= pageBounds(view.page)[1] ? "disabled" : ""}>${esc(t("next"))}</button>
+        <button class="small" id="next" ${view.page >= pageBounds(view.page)[1] ? "disabled" : ""}>${esc(t("pageNext", { n: view.page + 1 }))}</button>
       </div>
+      ${lesson0 ? `<p class="instruction">${esc(t("st_read_page", { n }))}</p>` : ""}
       <div class="mushaf" dir="rtl" lang="ar">${lines}</div>
-      <div id="panel">${renderPanel()}</div>`;
+      ${lesson0 || cont ? learnBar(view.page, cont, n) : `<div id="panel">${renderPanel()}</div>`}`;
     fitMushaf();
+    // Step 1 of the lesson happens right here: read the whole page ×N. Then the lesson goes on with listening ×N.
+    const pc = document.getElementById("pg_count");
+    if (pc) pc.onclick = () => {
+      view.readCount = (view.readCount || 0) + 1;
+      tg.HapticFeedback && tg.HapticFeedback.impactOccurred("light");
+      if (view.readCount >= n) openLesson(view.page, 1);
+      else renderPage();
+    };
+    const pg = document.getElementById("pg_go");
+    if (pg) pg.onclick = () => openLesson(view.page);
     document.getElementById("prev").onclick = () => openPage(view.page - 1);
     document.getElementById("next").onclick = () => openPage(view.page + 1);
-    root.querySelectorAll(".mushaf .w").forEach((el) => {
+    // On a page that is being learned, tapping an ayah does nothing: the lesson goes in order (page → halves → ayahs).
+    if (!lesson0 && !cont) root.querySelectorAll(".mushaf .w").forEach((el) => {
       el.onclick = () => { view.selected = el.dataset.key; stopAudio(); renderPage(); };
     });
     bindPanel();
+  }
+
+  // Lesson state of an al-Baqarah page on the reading screen: "start" (not begun), "continue" (in progress) or null.
+  function pageLessonMode(page) {
+    if (page < SURAH.firstPage || page > SURAH.lastPage) return null;
+    const st = pageState(page);
+    if (st && st.status === "learned") return null;
+    return st && st.step > 0 ? "continue" : "start";
+  }
+
+  // Bottom bar of the reading screen: the "Прочитал" counter for the whole page, or "continue the lesson".
+  function learnBar(page, cont, n) {
+    if (cont) {
+      const st = pageState(page);
+      return `<div class="actions sticky"><button id="pg_go">${esc(t("continueLesson", { page, step: st.step + 1 }))}</button></div>`;
+    }
+    return `<div class="actions sticky"><button id="pg_count">${esc(t("readCount", { k: view.readCount || 0, n }))}</button></div>`;
   }
 
   // Shrinks the font until every mushaf line fits the screen width without wrapping,
@@ -557,7 +589,7 @@
     const status = playing ? t("playing", { i: playback.i, n: playback.n }) : "";
     return `
       <section class="card">
-        <h2>${esc(t("ayah", { key: verse.key }))}</h2>
+        <h2>${esc(t("ayah", { key: keyLabel(verse.key) }))}</h2>
         ${partsHtml}
         <button id="listen">${esc(playing ? t("stop") : t("listen", { n }))}</button>
         <p class="muted center" id="status">${esc(status)}</p>
@@ -665,7 +697,7 @@
     return `<button id="lesson">${esc(label)}</button>`;
   }
 
-  async function openLesson(page) {
+  async function openLesson(page, startAt) {
     if (!page) return;
     stopAudio();
     view.name = "lesson";
@@ -675,23 +707,30 @@
       const verses = await loadVerses(page);
       const steps = window.Method.buildSteps(verses, profile.repeats || 5, { bySurah: Q.isSurahUnit(page) });
       const st = pageState(page);
-      const index = Math.min(st ? st.step : 0, steps.length - 1);
+      const index = Math.min(startAt != null ? startAt : st ? st.step : 0, steps.length - 1);
       // At the very start of a lesson, a screen first explains how the lesson works.
       lesson = { page, verses, steps, index, count: 0, peek: false, listened: false, heard: 0, intro: index === 0 };
+      if (startAt != null) saveStep("learning"); // reading ×N was done on the page screen
       renderLesson();
     } catch (e) {
       root.innerHTML = `${backBar()}<p class="muted">${esc(t("textError"))}</p>`;
     }
   }
 
+  // The basmala line is centred, as in the mushaf.
+  const lineClass = (l) => (l.items.every((w) => Q.isBasmala(w.verseKey)) ? "line basmala" : "line");
+
+  // The basmala ("S:0") is named, not numbered.
+  const keyLabel = (key) => (Q.isBasmala(key) ? t("basmala") : key);
+
   function stepText(step) {
     const n = step.count;
     if (["page", "half", "segment", "surah"].includes(step.scope)) {
       return t(`st_${step.kind}_${step.scope}`, { h: step.half, p: step.page, n });
     }
-    if (step.scope === "chain") return t("st_chain_" + step.kind, { from: step.from.key, key: step.to.key, n });
+    if (step.scope === "chain") return t("st_chain_" + step.kind, { from: keyLabel(step.from.key), key: keyLabel(step.to.key), n });
     const u = step.unit;
-    const v = { p: u.part, pp: u.parts, key: u.key, n };
+    const v = { p: u.part, pp: u.parts, key: keyLabel(u.key), n };
     if (step.kind === "listen") return t("st_listen_unit", v);
     return t((step.kind === "read" ? "st_read_" : "st_recite_") + (u.part ? "part" : "unit"), v);
   }
@@ -702,7 +741,7 @@
       const keys = new Set(step.keys);
       const verses = lesson.verses.filter((v) => keys.has(v.key));
       const lines = Q.pageLines(verses)
-        .map((l) => `<div class="line">${l.items.map((w) => `<span class="w ${w.end ? "end" : ""}">${esc(w.text)}</span>`).join(" ")}</div>`)
+        .map((l) => `<div class="${lineClass(l)}">${l.items.map((w) => `<span class="w ${w.end ? "end" : ""}">${esc(w.text)}</span>`).join(" ")}</div>`)
         .join("");
       return `<div class="mushaf" dir="rtl" lang="ar">${lines}</div>`;
     }
@@ -808,7 +847,7 @@
   function ayahPicker(step) {
     const current = step.scope === "unit" ? step.unit.key : step.scope === "chain" ? step.to.key : null;
     const chips = lesson.verses.map((v) =>
-      `<button class="ayahbtn ${v.key === current ? "on" : ""}" data-key="${v.key}" aria-label="${esc(t("ayahN", { key: v.key }))}">${v.number}</button>`).join("");
+      `<button class="ayahbtn ${v.key === current ? "on" : ""}" data-key="${v.key}" aria-label="${esc(t("ayahN", { key: keyLabel(v.key) }))}">${v.number === 0 ? esc(t("basmalaShort")) : v.number}</button>`).join("");
     return `<p class="hint">${esc(t(Q.isSurahUnit(lesson.page) ? "pickAyahSurah" : "pickAyah"))}</p><div class="ayahs">${chips}</div>`;
   }
 
@@ -966,7 +1005,7 @@
   function renderReview(note) {
     const n = profile.repeats || 5;
     const lines = Q.pageLines(review.verses)
-      .map((l) => `<div class="line">${l.items.map((w) => `<span class="w ${w.end ? "end" : ""}">${esc(w.text)}</span>`).join(" ")}</div>`)
+      .map((l) => `<div class="${lineClass(l)}">${l.items.map((w) => `<span class="w ${w.end ? "end" : ""}">${esc(w.text)}</span>`).join(" ")}</div>`)
       .join("");
     const actions = review.count < n
       ? `<button id="rv_count">${esc(t("repeatedCount", { k: review.count, n }))}</button>`

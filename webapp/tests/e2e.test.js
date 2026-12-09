@@ -270,3 +270,19 @@ test("start a page over (asks first), and reset all progress from settings", asy
   assert.deepStrictEqual(server.progress, []);
   assert.match(text(), /Весь прогресс сброшен/);
 });
+
+test("Сура аль-Бакара: the page screen is lesson step 1 (read the whole page ×N with a counter), then listening ×N", async () => {
+  await click("read");
+  assert.match(text(), /Прочитайте всю страницу/);
+  assert.match($("count") ? "" : $("pg_count").textContent, /Прочитал \(0\/2\)/);
+  assert.ok(!$("panel"), "no single-ayah panel on a page being learned");
+  await click("pg_count");
+  assert.match($("pg_count").textContent, /Прочитал \(1\/2\)/);
+  await click("pg_count"); // second read: the lesson goes on with listening to the whole page
+  assert.match(win.document.querySelector(".instruction").textContent, /Прослушайте всю страницу/);
+  assert.ok($("play"));
+  assert.strictEqual(server.progress.find((p) => p.page === server.profile.start_page).step, 1);
+  win.document.querySelector("[data-back]").click(); await tick(); await tick();
+  await click("read");
+  assert.match($("pg_go").textContent, /Продолжить: страница \d+, шаг 2/);
+});

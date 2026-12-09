@@ -86,3 +86,16 @@ test("an ayah of up to 4 mushaf lines stays whole (like 2:60)", () => {
   assert.strictEqual(Q.splitVerse({ key: "2:60", words }).length, 1);
   assert.ok(Q.splitVerse({ key: "x", words: words.concat([w("i", 5), w("j", 5), w("k", 5)]) }).length > 1);
 });
+
+test("basmala before ayah 1 of a surah (not al-Fatiha, not at-Tawba), on the line above it; audio is 001001", () => {
+  const v = (key, line) => ({ key, number: +key.split(":")[1], page: 2, words: [{ text: "x", line, page: 2, end: false }] });
+  const out = Q.withBasmala([v("2:1", 3), v("2:2", 3)]);
+  assert.deepStrictEqual(out.map((x) => x.key), ["2:0", "2:1", "2:2"]);
+  assert.strictEqual(out[0].words[0].line, 2);
+  assert.strictEqual(out[0].words.map((w) => w.text).join(" "), "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ");
+  assert.deepStrictEqual(Q.withBasmala([v("9:1", 3)]).map((x) => x.key), ["9:1"]);
+  assert.deepStrictEqual(Q.withBasmala([v("1:1", 3)]).map((x) => x.key), ["1:1"]);
+  assert.deepStrictEqual(Q.withBasmala([v("2:5", 3)]).map((x) => x.key), ["2:5"]);
+  assert.deepStrictEqual(Q.withBasmala(out).map((x) => x.key), ["2:0", "2:1", "2:2"], "no double basmala");
+  assert.strictEqual(Q.audioUrl("114:0", "ayyub"), "https://everyayah.com/data/Muhammad_Ayyoub_128kbps/001001.mp3");
+});
