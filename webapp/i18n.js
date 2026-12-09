@@ -417,3 +417,19 @@ Object.assign(window.I18N.kk, { basmala: "«Бисмиллә»", basmalaShort: "
 // Listening: pause keeps the place; a test-only skip for the owner.
 Object.assign(window.I18N.ru, { pause: "Пауза ⏸", resume: "Продолжить ▶", heardTest: "Прослушал ({k}/{n}) — тест" });
 Object.assign(window.I18N.kk, { pause: "Кідірту ⏸", resume: "Жалғастыру ▶", heardTest: "Тыңдадым ({k}/{n}) — тест" });
+Object.assign(window.I18N.ru, {
+  stuToday: "сегодня", stuYesterdayAgo: "вчера", stuDaysAgo: "{n} дн. назад", stuNever: "не заходил",
+  stuNotLearning: "сейчас ничего не учит",
+  stuStatLearned: "стр. выучил", stuStatKnown: "стр. знал", stuStatSurahs: "сур", stuStatReviews: "повторений",
+  stuMore: "Нажмите, чтобы открыть подробности",
+  stuSince: "С нами с {since}",
+  stuSummary: "Заходили сегодня: {today} · за неделю: {week}",
+});
+Object.assign(window.I18N.kk, {
+  stuToday: "бүгін", stuYesterdayAgo: "кеше", stuDaysAgo: "{n} күн бұрын", stuNever: "кірмеген",
+  stuNotLearning: "қазір ештеңе жаттамай жатыр",
+  stuStatLearned: "бет жаттады", stuStatKnown: "бет білген", stuStatSurahs: "сүре", stuStatReviews: "қайталау",
+  stuMore: "Толығырақ көру үшін басыңыз",
+  stuSince: "{since} бастап бізбен",
+  stuSummary: "Бүгін кірді: {today} · аптада: {week}",
+});
