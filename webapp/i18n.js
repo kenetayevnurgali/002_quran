@@ -414,3 +414,6 @@ Object.assign(window.I18N.kk, { pagePrev: "‹ {n}-бет", pageNext: "{n}-бе�
 // Basmala at the start of a surah, learned like an ayah.
 Object.assign(window.I18N.ru, { basmala: "«Бисмиллях»", basmalaShort: "Бисм." });
 Object.assign(window.I18N.kk, { basmala: "«Бисмиллә»", basmalaShort: "Бисм." });
+// Listening: pause keeps the place; a test-only skip for the owner.
+Object.assign(window.I18N.ru, { pause: "Пауза ⏸", resume: "Продолжить ▶", heardTest: "Прослушал ({k}/{n}) — тест" });
+Object.assign(window.I18N.kk, { pause: "Кідірту ⏸", resume: "Жалғастыру ▶", heardTest: "Тыңдадым ({k}/{n}) — тест" });

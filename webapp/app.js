@@ -609,6 +609,14 @@
     refreshPanel();
   }
 
+  function pauseLesson() {
+    const pos = playback && playback.pos ? playback.pos() : 0;
+    playback = null;
+    audio.pause();
+    lesson.paused = { i: pos, time: audio.currentTime || 0 };
+    renderLesson();
+  }
+
   function stopAudio(refresh) {
     playback = null;
     audio.pause();
@@ -779,8 +787,12 @@
     } else if (step.kind === "listen") {
       const playing = playback && playback.lesson;
       actions = `<p class="counter">${esc(t("listenedCount", { k: lesson.heard || 0, n }))}</p>
-        <button id="play">${esc(playing ? t("stop") : t("play") + " ×" + n)}</button>`;
+        <button id="play">${esc(playing ? t("pause") : lesson.paused ? t("resume") : t("play") + " ×" + n)}</button>`;
       if (lesson.listened) actions += `<button id="next">${esc(t("next"))}</button>`;
+    }
+    // For testing (owner only, ADMIN_IDS): count one listening without playing, to move on quickly.
+    if (profile.is_admin && step.kind === "listen" && !lesson.listened) {
+      actions += `<button id="heard_test" class="secondary">${esc(t("heardTest", { k: lesson.heard || 0, n }))}</button>`;
     }
     const pct = Math.round((lesson.index / lesson.steps.length) * 100);
     const pg = lesson.page;
@@ -824,7 +836,15 @@
       for (let i = lesson.index - 1; i >= 0; i--) if (same(lesson.steps[i])) { back = i; break; }
       goTo(back >= 0 ? back : lesson.index);
     });
-    on("play", () => (playback ? stopAudio() || renderLesson() : playLesson(step)));
+    // Pause keeps the place (which repetition and where in the ayah); pressing again goes on from there.
+    on("play", () => (playback ? pauseLesson() : playLesson(step)));
+    on("heard_test", () => {
+      if (playback) { playback = null; audio.pause(); }
+      lesson.heard = Math.min(n, (lesson.heard || 0) + 1);
+      lesson.paused = lesson.heard < n ? { i: lesson.heard * step.keys.length, time: 0 } : null; // "Слушать" goes on from the next repetition
+      if (lesson.heard >= n) lesson.listened = true;
+      renderLesson();
+    });
     root.querySelectorAll(".ayahbtn").forEach((b) => {
       b.onclick = () => { const i = window.Method.firstStepOf(lesson.steps, b.dataset.key); if (i >= 0) goTo(i); };
     });
@@ -851,6 +871,7 @@
     lesson.peek = false;
     lesson.listened = false;
     lesson.heard = 0;
+    lesson.paused = null;
     lesson.briefed = false;
     saveStep("learning");
     renderLesson();
@@ -886,8 +907,10 @@
   function playLesson(step) {
     const queue = [];
     for (let r = 0; r < step.count; r++) for (const k of step.keys) queue.push(k);
-    let i = 0;
-    playback = { lesson: true };
+    const resume = lesson.paused;
+    lesson.paused = null;
+    let i = resume ? resume.i : 0;
+    playback = { lesson: true, pos: () => i };
     const status = () => {
       const el = document.getElementById("status");
       if (el) el.textContent = t("playing", { i: Math.floor(i / step.keys.length) + 1, n: step.count });
@@ -905,7 +928,12 @@
         renderLesson(t("done", { n: step.count }));
         return;
       }
-      audio.src = Q.audioUrl(queue[i], profile.reciter);
+      const src = Q.audioUrl(queue[i], profile.reciter);
+      if (resume && i === resume.i && resume.time) {
+        // Same ayah as before the pause: keep the loaded audio and its position.
+        if (!audio.src || !audio.src.endsWith(src.split("/").pop())) audio.src = src;
+        try { audio.currentTime = resume.time; } catch (e) { /* not seekable yet */ }
+      } else audio.src = src;
       status();
       audio.play().catch(onError);
     };
