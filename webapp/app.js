@@ -488,6 +488,9 @@
   }
 
   function renderPage() {
+    const mode = pageLessonMode(view.page);
+    const lesson0 = mode === "start", cont = mode === "continue";
+    const n = profile.repeats || 5;
     const lines = Q.pageLines(view.verses)
       .map((l) => {
         const words = l.items
@@ -505,29 +508,44 @@
         <span>${esc(t("page", { n: view.page }))}</span>
         <button class="small" id="next" ${view.page >= pageBounds(view.page)[1] ? "disabled" : ""}>${esc(t("pageNext", { n: view.page + 1 }))}</button>
       </div>
+      ${lesson0 ? `<p class="instruction">${esc(t("st_read_page", { n }))}</p>` : ""}
       <div class="mushaf" dir="rtl" lang="ar">${lines}</div>
-      <div id="panel">${renderPanel()}</div>
-      ${learnBar(view.page)}`;
+      ${lesson0 || cont ? learnBar(view.page, cont, n) : `<div id="panel">${renderPanel()}</div>`}`;
     fitMushaf();
-    const pl = document.getElementById("pg_learn");
-    if (pl) pl.onclick = () => openLesson(view.page);
+    // Step 1 of the lesson happens right here: read the whole page ×N. Then the lesson goes on with listening ×N.
+    const pc = document.getElementById("pg_count");
+    if (pc) pc.onclick = () => {
+      view.readCount = (view.readCount || 0) + 1;
+      tg.HapticFeedback && tg.HapticFeedback.impactOccurred("light");
+      if (view.readCount >= n) openLesson(view.page, 1);
+      else renderPage();
+    };
+    const pg = document.getElementById("pg_go");
+    if (pg) pg.onclick = () => openLesson(view.page);
     document.getElementById("prev").onclick = () => openPage(view.page - 1);
     document.getElementById("next").onclick = () => openPage(view.page + 1);
-    root.querySelectorAll(".mushaf .w").forEach((el) => {
+    // On a page that is being learned, tapping an ayah does nothing: the lesson goes in order (page → halves → ayahs).
+    if (!lesson0 && !cont) root.querySelectorAll(".mushaf .w").forEach((el) => {
       el.onclick = () => { view.selected = el.dataset.key; stopAudio(); renderPage(); };
     });
     bindPanel();
   }
 
-  // The reading screen only shows the page (no counter). For an al-Baqarah page it also offers the lesson,
-  // which starts with the whole page: read ×5 with the "Прочитал" counter, then listen ×5.
-  function learnBar(page) {
-    if (page < SURAH.firstPage || page > SURAH.lastPage) return "";
+  // Lesson state of an al-Baqarah page on the reading screen: "start" (not begun), "continue" (in progress) or null.
+  function pageLessonMode(page) {
+    if (page < SURAH.firstPage || page > SURAH.lastPage) return null;
     const st = pageState(page);
-    if (st && st.status === "learned") return "";
-    const label = st && st.step > 0 ? t("continueLesson", { page, step: st.step + 1 }) : t("startLesson", { page });
-    return `<div class="actions sticky"><p class="hint center">${esc(t("readOnlyHint"))}</p>
-      <button id="pg_learn">${esc(label)}</button></div>`;
+    if (st && st.status === "learned") return null;
+    return st && st.step > 0 ? "continue" : "start";
+  }
+
+  // Bottom bar of the reading screen: the "Прочитал" counter for the whole page, or "continue the lesson".
+  function learnBar(page, cont, n) {
+    if (cont) {
+      const st = pageState(page);
+      return `<div class="actions sticky"><button id="pg_go">${esc(t("continueLesson", { page, step: st.step + 1 }))}</button></div>`;
+    }
+    return `<div class="actions sticky"><button id="pg_count">${esc(t("readCount", { k: view.readCount || 0, n }))}</button></div>`;
   }
 
   // Shrinks the font until every mushaf line fits the screen width without wrapping,
@@ -679,7 +697,7 @@
     return `<button id="lesson">${esc(label)}</button>`;
   }
 
-  async function openLesson(page) {
+  async function openLesson(page, startAt) {
     if (!page) return;
     stopAudio();
     view.name = "lesson";
@@ -689,9 +707,10 @@
       const verses = await loadVerses(page);
       const steps = window.Method.buildSteps(verses, profile.repeats || 5, { bySurah: Q.isSurahUnit(page) });
       const st = pageState(page);
-      const index = Math.min(st ? st.step : 0, steps.length - 1);
+      const index = Math.min(startAt != null ? startAt : st ? st.step : 0, steps.length - 1);
       // At the very start of a lesson, a screen first explains how the lesson works.
       lesson = { page, verses, steps, index, count: 0, peek: false, listened: false, heard: 0, intro: index === 0 };
+      if (startAt != null) saveStep("learning"); // reading ×N was done on the page screen
       renderLesson();
     } catch (e) {
       root.innerHTML = `${backBar()}<p class="muted">${esc(t("textError"))}</p>`;
