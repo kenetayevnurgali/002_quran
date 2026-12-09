@@ -501,19 +501,33 @@
       .join("");
     root.innerHTML = `${backBar()}
       <div class="pager">
-        <button class="small" id="prev" ${view.page <= pageBounds(view.page)[0] ? "disabled" : ""}>${esc(t("prev"))}</button>
+        <button class="small" id="prev" ${view.page <= pageBounds(view.page)[0] ? "disabled" : ""}>${esc(t("pagePrev", { n: view.page - 1 }))}</button>
         <span>${esc(t("page", { n: view.page }))}</span>
-        <button class="small" id="next" ${view.page >= pageBounds(view.page)[1] ? "disabled" : ""}>${esc(t("next"))}</button>
+        <button class="small" id="next" ${view.page >= pageBounds(view.page)[1] ? "disabled" : ""}>${esc(t("pageNext", { n: view.page + 1 }))}</button>
       </div>
       <div class="mushaf" dir="rtl" lang="ar">${lines}</div>
-      <div id="panel">${renderPanel()}</div>`;
+      <div id="panel">${renderPanel()}</div>
+      ${learnBar(view.page)}`;
     fitMushaf();
+    const pl = document.getElementById("pg_learn");
+    if (pl) pl.onclick = () => openLesson(view.page);
     document.getElementById("prev").onclick = () => openPage(view.page - 1);
     document.getElementById("next").onclick = () => openPage(view.page + 1);
     root.querySelectorAll(".mushaf .w").forEach((el) => {
       el.onclick = () => { view.selected = el.dataset.key; stopAudio(); renderPage(); };
     });
     bindPanel();
+  }
+
+  // The reading screen only shows the page (no counter). For an al-Baqarah page it also offers the lesson,
+  // which starts with the whole page: read ×5 with the "Прочитал" counter, then listen ×5.
+  function learnBar(page) {
+    if (page < SURAH.firstPage || page > SURAH.lastPage) return "";
+    const st = pageState(page);
+    if (st && st.status === "learned") return "";
+    const label = st && st.step > 0 ? t("continueLesson", { page, step: st.step + 1 }) : t("startLesson", { page });
+    return `<div class="actions sticky"><p class="hint center">${esc(t("readOnlyHint"))}</p>
+      <button id="pg_learn">${esc(label)}</button></div>`;
   }
 
   // Shrinks the font until every mushaf line fits the screen width without wrapping,

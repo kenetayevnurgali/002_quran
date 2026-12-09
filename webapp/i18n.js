@@ -408,3 +408,8 @@ Object.assign(window.I18N.kk, {
   resetAllYes: "Иә, бәрін өшіру",
   resetAllDone: "Бүкіл прогресс өшірілді.",
 });
+Object.assign(window.I18N.ru, { readOnlyHint: "Здесь только просмотр страницы. Счётчик «Прочитал» есть в уроке." });
+Object.assign(window.I18N.kk, { readOnlyHint: "Мұнда бетті тек қарауға болады. «Оқыдым» санағышы сабақта." });
+// Reading screen: page arrows show the page number (the shared "next" label reads "Готово" in lessons).
+Object.assign(window.I18N.ru, { pagePrev: "‹ Стр. {n}", pageNext: "Стр. {n} ›" });
+Object.assign(window.I18N.kk, { pagePrev: "‹ {n}-бет", pageNext: "{n}-бет ›" });

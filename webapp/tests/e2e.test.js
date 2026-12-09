@@ -270,3 +270,12 @@ test("start a page over (asks first), and reset all progress from settings", asy
   assert.deepStrictEqual(server.progress, []);
   assert.match(text(), /Весь прогресс сброшен/);
 });
+
+test("reading screen (Сура аль-Бакара) offers the lesson: step 1 is the whole page with the read counter", async () => {
+  await click("read");
+  assert.ok(!$("count"), "the reading screen itself has no counter");
+  assert.match(text(), /Счётчик «Прочитал» есть в уроке/);
+  await click("pg_learn");
+  assert.match(win.document.querySelector(".instruction").textContent, /Прочитайте всю страницу/);
+  assert.match($("count").textContent, /Прочитал \(0\/2\)/);
+});
