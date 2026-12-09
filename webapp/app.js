@@ -1,6 +1,9 @@
 (function () {
   const tg = window.Telegram && window.Telegram.WebApp;
   const Q = window.Quran;
+  // Test phase only: owner's "Прослушал — тест" button. When the person closes the test, set to false
+  // (listening must never be skipped: it is a key part of hifz).
+  const TEST_LISTEN_BUTTON = true;
   const SURAH = Q.SURAHS[2]; // test scope: al-Baqarah only
   const root = document.getElementById("app");
   const audio = new Audio();
@@ -791,7 +794,7 @@
       if (lesson.listened) actions += `<button id="next">${esc(t("next"))}</button>`;
     }
     // For testing (owner only, ADMIN_IDS): count one listening without playing, to move on quickly.
-    if (profile.is_admin && step.kind === "listen" && !lesson.listened) {
+    if (TEST_LISTEN_BUTTON && profile.is_admin && step.kind === "listen" && !lesson.listened) {
       actions += `<button id="heard_test" class="secondary">${esc(t("heardTest", { k: lesson.heard || 0, n }))}</button>`;
     }
     const pct = Math.round((lesson.index / lesson.steps.length) * 100);
