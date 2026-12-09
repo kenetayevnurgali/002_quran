@@ -109,3 +109,29 @@ details.testing summary { color: var(--hint); cursor: pointer; font-size: 14px; 
 button.danger { color: #b3261e; border-color: #b3261e; }
 button.danger:not(.secondary) { background: #b3261e; color: #fff; }
 .mushaf .line.basmala { text-align: center; text-align-last: center; word-spacing: .4em; }
+/* Admin "Students": one compact card per student, tap to open details. */
+details.stu { padding: 12px 14px; margin-top: 10px; }
+details.stu > summary { list-style: none; cursor: pointer; }
+details.stu > summary::-webkit-details-marker { display: none; }
+.stu-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.stu-name { font-weight: 600; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.stu-ago { flex: none; font-size: 12px; padding: 2px 8px; border-radius: 10px; color: #fff; }
+.stu-ago.ok { background: #2e7d5b; }
+.stu-ago.warn { background: #c98a12; }
+.stu-ago.bad { background: #c0392b; }
+.stu-now { font-size: 14px; margin-top: 4px; }
+.stu-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+.stu-stat { background: var(--bg); border-radius: 10px; padding: 6px 4px; text-align: center; line-height: 1.2; }
+.stu-stat b { display: block; font-size: 18px; }
+.stu-stat span { font-size: 11px; color: var(--hint); }
+.stu-more { text-align: center; margin-top: 8px; }
+details.stu[open] .stu-more { display: none; }
+.stu-body { border-top: 1px solid rgba(128,128,128,.25); margin-top: 10px; padding-top: 6px; font-size: 14px; }
+.stu-body p { margin: 8px 0 4px; }
+.stu-list { list-style: none; padding: 0; margin: 0; }
+.stu-list li { padding: 4px 0; border-bottom: 1px solid rgba(128,128,128,.15); }
+.stu-list li:last-child { border-bottom: 0; }
+.stu-date { display: inline-block; min-width: 48px; color: var(--hint); }
+.rate-easy { color: #2e7d5b; font-weight: 600; }
+.rate-errors { color: #c98a12; font-weight: 600; }
+.rate-forgot { color: #c0392b; font-weight: 600; }

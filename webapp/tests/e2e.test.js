@@ -191,6 +191,8 @@ test("students screen for the admin", async () => {
   assert.match(text(), /2–5, 7/);
   assert.match(text(), /Страница 8, шаг 2 из 17 · Прослушайте всю страницу/);
   assert.match(text(), /1-5/);
+  assert.ok(win.document.querySelector("details.stu .stu-ago"), "each student is a compact card with a last-active badge");
+  assert.match(text(), /стр\. знал/);
 });
 
 test("short surahs: list in either order, learn an-Nas as one unit, continue from home", async () => {

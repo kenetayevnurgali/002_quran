@@ -221,30 +221,60 @@
       root.innerHTML = `${backBar()}<p class="muted">${esc(t("error"))}</p>`;
       return;
     }
-    const day = (iso) => (iso ? iso.slice(0, 10) : "—");
+    // Days since the student was last active (by calendar day, in the admin's local time).
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const lastDay = (u) => (u.last_active_date || (u.last_seen_at || "").slice(0, 10) || null);
+    const daysAgo = (u) => {
+      const d = lastDay(u);
+      if (!d) return 9999;
+      const [y, m, dd] = d.split("-").map(Number);
+      return Math.max(0, Math.round((today - new Date(y, m - 1, dd)) / 86400000));
+    };
+    const agoText = (n) => (n >= 9999 ? t("stuNever") : n === 0 ? t("stuToday") : n === 1 ? t("stuYesterdayAgo") : t("stuDaysAgo", { n }));
+    const agoClass = (n) => (n <= 1 ? "ok" : n <= 3 ? "warn" : "bad");
+    const dm = (iso) => (iso ? iso.slice(8, 10) + "." + iso.slice(5, 7) : "—");
     const ratingName = { easy: t("rateEasy"), errors: t("rateErrors"), forgot: t("rateForgot") };
+    rows = rows.slice().sort((a, b) => daysAgo(a) - daysAgo(b) || String(b.last_seen_at || "").localeCompare(String(a.last_seen_at || "")));
+    const activeToday = rows.filter((u) => daysAgo(u) === 0).length;
+    const activeWeek = rows.filter((u) => daysAgo(u) <= 6).length;
     const cards = await Promise.all(rows.map(async (u) => {
+      const n = daysAgo(u);
       const positions = await Promise.all(u.learning.slice(0, 3).map(positionText));
+      const pagesDone = u.learned_pages.filter((p) => !Q.isSurahUnit(p));
+      const pagesKnown = u.known_pages.filter((p) => !Q.isSurahUnit(p));
+      const surahs = u.learned_pages.concat(u.known_pages).filter(Q.isSurahUnit).sort((a, b) => a - b);
+      const stat = (num, label) => `<div class="stu-stat"><b>${num}</b><span>${esc(label)}</span></div>`;
       const checkins = u.checkins.length
-        ? `<table class="tbl"><tr><th>${esc(t("stuDay"))}</th><th>${esc(t("stuYesterday"))}</th><th>${esc(t("stuOld"))}</th></tr>${
-          u.checkins.map((c) => `<tr><td>${esc(c.day)}</td><td>${esc(c.yesterday)}</td><td>${esc(c.old)}</td></tr>`).join("")}</table>`
+        ? `<ul class="stu-list">${u.checkins.map((c) => `<li><span class="stu-date">${esc(dm(c.day))}</span>${
+          esc(t("stuYesterday"))}: <b>${esc(c.yesterday)}</b> · ${esc(t("stuOld"))}: <b>${esc(c.old)}</b></li>`).join("")}</ul>`
         : `<p class="muted">${esc(t("stuNone"))}</p>`;
       const reviews = u.reviews.length
-        ? `<table class="tbl"><tr><th>${esc(t("stuDay"))}</th><th>${esc(t("stuPage"))}</th><th>${esc(t("stuRating"))}</th></tr>${
-          u.reviews.slice(0, 7).map((r) => `<tr><td>${esc(r.day)}</td><td>${r.page}</td><td>${esc(ratingName[r.rating] || r.rating)}</td></tr>`).join("")}</table>`
+        ? `<ul class="stu-list">${u.reviews.slice(0, 7).map((r) => `<li><span class="stu-date">${esc(dm(r.day))}</span>${
+          esc(unitTitle(r.page))} · <span class="rate-${esc(r.rating)}">${esc(ratingName[r.rating] || r.rating)}</span></li>`).join("")}</ul>`
         : `<p class="muted">${esc(t("stuNone"))}</p>`;
-      return `<section class="card">
-        <h2>${esc(u.first_name || "—")}${u.username ? ` <span class="muted">@${esc(u.username)}</span>` : ""}</h2>
-        <p class="hint">${esc(t("stuActive", { day: day(u.last_active_date || u.last_seen_at), since: day(u.created_at) }))}</p>
-        <p><b>${esc(t("stuNow"))}</b> ${positions.length ? positions.map(esc).join("<br>") : esc(t("stuNone"))}</p>
-        <p><b>${esc(t("stuLearned"))}</b> ${esc(pageRanges(u.learned_pages.filter((p) => !Q.isSurahUnit(p))))}</p>
-        <p><b>${esc(t("stuKnown"))}</b> ${esc(pageRanges(u.known_pages.filter((p) => !Q.isSurahUnit(p))))}</p>
-        <p><b>${esc(t("stuSurahs"))}</b> ${esc(u.learned_pages.concat(u.known_pages).filter(Q.isSurahUnit).sort((a, b) => a - b).map(unitShort).join(", ") || "—")}</p>
-        <p><b>${esc(t("stuCheckins"))}</b></p>${checkins}
-        <p><b>${esc(t("stuReviews"))}</b></p>${reviews}
-      </section>`;
+      return `<details class="card stu">
+        <summary>
+          <div class="stu-head">
+            <span class="stu-name">${esc(u.first_name || "—")}${u.username ? ` <span class="muted">@${esc(u.username)}</span>` : ""}</span>
+            <span class="stu-ago ${agoClass(n)}">${esc(agoText(n))}</span>
+          </div>
+          <div class="stu-now">${positions.length ? esc(positions[0]) : `<span class="muted">${esc(t("stuNotLearning"))}</span>`}</div>
+          <div class="stu-stats">${stat(pagesDone.length, t("stuStatLearned"))}${stat(pagesKnown.length, t("stuStatKnown"))}${stat(surahs.length, t("stuStatSurahs"))}${stat(u.reviews.length, t("stuStatReviews"))}</div>
+          <div class="stu-more hint">${esc(t("stuMore"))}</div>
+        </summary>
+        <div class="stu-body">
+          ${positions.length > 1 ? `<p><b>${esc(t("stuNow"))}</b><br>${positions.map(esc).join("<br>")}</p>` : ""}
+          <p><b>${esc(t("stuLearned"))}</b> ${esc(pageRanges(pagesDone))}</p>
+          <p><b>${esc(t("stuKnown"))}</b> ${esc(pageRanges(pagesKnown))}</p>
+          <p><b>${esc(t("stuSurahs"))}</b> ${esc(surahs.map(unitShort).join(", ") || "—")}</p>
+          <p><b>${esc(t("stuCheckins"))}</b></p>${checkins}
+          <p><b>${esc(t("stuReviews"))}</b></p>${reviews}
+          <p class="hint">${esc(t("stuSince", { since: dm(u.created_at) + "." + (u.created_at || "    ").slice(0, 4) }))}</p>
+        </div>
+      </details>`;
     }));
-    root.innerHTML = `${backBar()}<h1>${esc(t("students"))} (${rows.length})</h1>${cards.join("")}`;
+    root.innerHTML = `${backBar()}<h1>${esc(t("students"))} (${rows.length})</h1>
+      <p class="hint">${esc(t("stuSummary", { today: activeToday, week: activeWeek }))}</p>${cards.join("")}`;
   }
 
   // ---------- Units: a mushaf page (al-Baqarah) or a whole short surah ----------
