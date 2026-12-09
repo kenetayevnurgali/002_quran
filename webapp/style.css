@@ -38,6 +38,7 @@ button:disabled { opacity: .4; }
 .mushaf .w.end { color: #2e7d5b; }
 .mushaf .w.sel { background: #f6e7a8; }
 .arabic { font-family: "Uthmanic Hafs", "Amiri Quran", serif; font-size: calc(32px * var(--ar-scale, 1.15)); line-height: 2.2; text-align: right; }
+.arabic .basmala-line { text-align: center; text-align-last: center; word-spacing: .4em; }
 .part { border-bottom: 1px dashed #ccc; padding: 6px 0; margin-bottom: 8px; }
 .part:last-of-type { border-bottom: 0; }
 button.secondary { background: transparent; color: var(--button); border: 1px solid var(--button); margin-top: 8px; }

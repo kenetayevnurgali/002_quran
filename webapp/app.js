@@ -772,7 +772,10 @@
     const text = step.scope === "chain" ? step.text : step.unit.text;
     const hidden = step.kind === "recite" && !lesson.peek;
     if (hidden) return `<div class="hidden-text">…</div>`;
-    return `<div class="arabic" dir="rtl" lang="ar">${esc(text)}</div>`;
+    // The basmala gets its own centred line, and ayah 1 starts on a new line below it, as in the mushaf.
+    const basmala = step.scope === "chain" ? step.basmala : Q.isBasmala(step.unit.key) ? text : "";
+    const rest = step.scope === "chain" ? text : Q.isBasmala(step.unit.key) ? "" : text;
+    return `<div class="arabic" dir="rtl" lang="ar">${basmala ? `<div class="basmala-line">${esc(basmala)}</div>` : ""}${rest ? `<div>${esc(rest)}</div>` : ""}</div>`;
   }
 
   // Read/listen for the whole page, a half or the whole surah: the instruction comes on its own screen first.
