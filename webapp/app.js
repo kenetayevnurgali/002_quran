@@ -475,6 +475,8 @@
 
   // ---------- Reading screen ----------
   async function openPage(page) {
+    // A page of al-Baqarah that is not learned yet opens as its lesson, right at the current step with its counter.
+    if (pageLessonMode(page)) return openLesson(page, undefined, true);
     stopAudio();
     view = { name: "page", page, verses: [], selected: null };
     tg.BackButton && tg.BackButton.show();
@@ -488,9 +490,6 @@
   }
 
   function renderPage() {
-    const mode = pageLessonMode(view.page);
-    const lesson0 = mode === "start", cont = mode === "continue";
-    const n = profile.repeats || 5;
     const lines = Q.pageLines(view.verses)
       .map((l) => {
         const words = l.items
@@ -508,44 +507,23 @@
         <span>${esc(t("page", { n: view.page }))}</span>
         <button class="small" id="next" ${view.page >= pageBounds(view.page)[1] ? "disabled" : ""}>${esc(t("pageNext", { n: view.page + 1 }))}</button>
       </div>
-      ${lesson0 ? `<p class="instruction">${esc(t("st_read_page", { n }))}</p>` : ""}
       <div class="mushaf" dir="rtl" lang="ar">${lines}</div>
-      ${lesson0 || cont ? learnBar(view.page, cont, n) : `<div id="panel">${renderPanel()}</div>`}`;
+      <div id="panel">${renderPanel()}</div>`;
     fitMushaf();
-    // Step 1 of the lesson happens right here: read the whole page ×N. Then the lesson goes on with listening ×N.
-    const pc = document.getElementById("pg_count");
-    if (pc) pc.onclick = () => {
-      view.readCount = (view.readCount || 0) + 1;
-      tg.HapticFeedback && tg.HapticFeedback.impactOccurred("light");
-      if (view.readCount >= n) openLesson(view.page, 1);
-      else renderPage();
-    };
-    const pg = document.getElementById("pg_go");
-    if (pg) pg.onclick = () => openLesson(view.page);
     document.getElementById("prev").onclick = () => openPage(view.page - 1);
     document.getElementById("next").onclick = () => openPage(view.page + 1);
-    // On a page that is being learned, tapping an ayah does nothing: the lesson goes in order (page → halves → ayahs).
-    if (!lesson0 && !cont) root.querySelectorAll(".mushaf .w").forEach((el) => {
+    root.querySelectorAll(".mushaf .w").forEach((el) => {
       el.onclick = () => { view.selected = el.dataset.key; stopAudio(); renderPage(); };
     });
     bindPanel();
   }
 
-  // Lesson state of an al-Baqarah page on the reading screen: "start" (not begun), "continue" (in progress) or null.
+  // Lesson state of an al-Baqarah page: "start" (not begun), "continue" (in progress) or null (learned / not al-Baqarah).
   function pageLessonMode(page) {
     if (page < SURAH.firstPage || page > SURAH.lastPage) return null;
     const st = pageState(page);
     if (st && st.status === "learned") return null;
     return st && st.step > 0 ? "continue" : "start";
-  }
-
-  // Bottom bar of the reading screen: the "Прочитал" counter for the whole page, or "continue the lesson".
-  function learnBar(page, cont, n) {
-    if (cont) {
-      const st = pageState(page);
-      return `<div class="actions sticky"><button id="pg_go">${esc(t("continueLesson", { page, step: st.step + 1 }))}</button></div>`;
-    }
-    return `<div class="actions sticky"><button id="pg_count">${esc(t("readCount", { k: view.readCount || 0, n }))}</button></div>`;
   }
 
   // Shrinks the font until every mushaf line fits the screen width without wrapping,
@@ -697,7 +675,8 @@
     return `<button id="lesson">${esc(label)}</button>`;
   }
 
-  async function openLesson(page, startAt) {
+  // inPage: opened from "Сура аль-Бакара": the page screen itself, with page arrows, no instruction screens.
+  async function openLesson(page, startAt, inPage) {
     if (!page) return;
     stopAudio();
     view.name = "lesson";
@@ -709,8 +688,7 @@
       const st = pageState(page);
       const index = Math.min(startAt != null ? startAt : st ? st.step : 0, steps.length - 1);
       // At the very start of a lesson, a screen first explains how the lesson works.
-      lesson = { page, verses, steps, index, count: 0, peek: false, listened: false, heard: 0, intro: index === 0 };
-      if (startAt != null) saveStep("learning"); // reading ×N was done on the page screen
+      lesson = { page, verses, steps, index, count: 0, peek: false, listened: false, heard: 0, intro: index === 0 && !inPage, inPage: !!inPage };
       renderLesson();
     } catch (e) {
       root.innerHTML = `${backBar()}<p class="muted">${esc(t("textError"))}</p>`;
@@ -786,7 +764,7 @@
   function renderLesson(note) {
     if (lesson.intro) return renderIntro();
     const step = lesson.steps[lesson.index];
-    if (needsBrief(step) && !lesson.briefed) return renderBrief(step);
+    if (needsBrief(step) && !lesson.briefed && !lesson.inPage) return renderBrief(step);
     const n = step.count;
     let actions = "";
     if (step.kind === "read" || step.kind === "recite") {
@@ -805,9 +783,16 @@
       if (lesson.listened) actions += `<button id="next">${esc(t("next"))}</button>`;
     }
     const pct = Math.round((lesson.index / lesson.steps.length) * 100);
+    const pg = lesson.page;
+    const header = lesson.inPage
+      ? `<div class="pager">
+          <button class="small" id="pg_prev" ${pg <= SURAH.firstPage ? "disabled" : ""}>${esc(t("pagePrev", { n: pg - 1 }))}</button>
+          <span>${esc(t("page", { n: pg }))}</span>
+          <button class="small" id="pg_next" ${pg >= SURAH.lastPage ? "disabled" : ""}>${esc(t("pageNext", { n: pg + 1 }))}</button></div>`
+      : `<div class="pager"><span>${esc(unitTitle(pg))}</span>
+          <span class="muted">${esc(t("stepOf", { i: lesson.index + 1, n: lesson.steps.length }))}</span></div>`;
     root.innerHTML = `${backBar()}
-      <div class="pager"><span>${esc(unitTitle(lesson.page))}</span>
-        <span class="muted">${esc(t("stepOf", { i: lesson.index + 1, n: lesson.steps.length }))}</span></div>
+      ${header}
       <div class="bar"><div style="width:${pct}%"></div></div>
       ${ayahPicker(step)}
       <p class="instruction">${esc(stepText(step))}</p>
@@ -816,6 +801,8 @@
         <p class="muted center" id="status">${note ? esc(note) : ""}</p></div>`;
     fitMushaf();
     const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+    on("pg_prev", () => openPage(pg - 1));
+    on("pg_next", () => openPage(pg + 1));
     on("count", () => { lesson.count += 1; tg.HapticFeedback && tg.HapticFeedback.impactOccurred("light"); renderLesson(); });
     on("next", () => advance());
     // A hint, not reading: the text shows for 2 seconds, then hides again (can be pressed again).
