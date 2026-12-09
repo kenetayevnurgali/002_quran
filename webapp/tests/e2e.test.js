@@ -317,3 +317,26 @@ test("listening: pause keeps the place (no restart); owner sees a test-only skip
   assert.strictEqual(played.length, n0, "nothing played");
   server.profile.is_admin = wasAdmin;
 });
+
+test("a learned page opens with the full lesson again (counter at 0) and stays learned", async () => {
+  win.document.querySelector("[data-back]") && win.document.querySelector("[data-back]").click(); await tick(); await tick();
+  await click("mypages");
+  win.document.querySelector('.mypages [data-p="11"]').click(); await tick();
+  await click("pg_known"); // marks page 11 as learned
+  assert.match($("pg_learn").textContent, /Повторить урок/);
+  const putsBefore = calls.filter((c) => c.startsWith("PUT")).length;
+  await click("pg_learn");
+  assert.ok($("pg_prev") && $("pg_next"), "page screen with arrows");
+  assert.match(win.document.querySelector(".instruction").textContent, /Прочитайте всю страницу/);
+  assert.match($("count").textContent, /Прочитал \(0\/2\)/);
+  $("count").click(); await tick(); $("count").click(); await tick();
+  $("next").click(); await tick(); await tick();
+  assert.match(win.document.querySelector(".instruction").textContent, /Прослушайте всю страницу/);
+  const row = server.progress.find((p) => p.page === 11);
+  assert.strictEqual(row.status, "learned", "still learned");
+  assert.strictEqual(calls.filter((c) => c.startsWith("PUT")).length, putsBefore, "repetition saves nothing");
+  // Arrows from a neighbouring page back to the learned page: the lesson again, from the start.
+  $("pg_prev").click(); await tick(); await tick();
+  $("pg_next").click(); await tick(); await tick();
+  assert.match($("count").textContent, /Прочитал \(0\/2\)/);
+});
