@@ -105,3 +105,16 @@ test("an-Naba (real Madinah layout, 20 lines on pages 582–583) is halved after
   assert.strictEqual(h1[h1.length - 1].key, "78:22");
   assert.strictEqual(h2[0].key, "78:23");
 });
+
+test("basmala is kept apart from ayah 1 in a chain (its own centred line, as in the mushaf)", () => {
+  const Q = require("../quran.js");
+  const verses = Q.withBasmala([
+    { key: "114:1", page: 604, words: [{ text: "قُلۡ", line: 3, page: 604 }, { text: "١", line: 3, page: 604, end: true }] },
+    { key: "114:2", page: 604, words: [{ text: "مَلِكِ", line: 3, page: 604 }, { text: "٢", line: 3, page: 604, end: true }] },
+  ]);
+  const chains = M.buildSteps(verses, 5).filter((s) => s.scope === "chain");
+  assert.ok(chains.length > 0);
+  assert.strictEqual(chains[0].basmala, Q.BASMALA.join(" "));
+  assert.ok(!chains[0].text.includes("بِسۡمِ"));
+  assert.ok(chains[0].text.startsWith("قُلۡ"));
+});

@@ -88,7 +88,9 @@
         const chain = {
           scope: "chain", index,
           keys: [...new Set(upTo.map((x) => x.key))],
-          text: upTo.map((x) => Q.partText(x.words)).join(" "),
+          // The basmala is on its own line above ayah 1, as in the mushaf: kept apart from the ayahs' text.
+          basmala: upTo.filter((x) => Q.isBasmala(x.key)).map((x) => Q.partText(x.words)).join(" "),
+          text: upTo.filter((x) => !Q.isBasmala(x.key)).map((x) => Q.partText(x.words)).join(" "),
           from: upTo[0], to: u,
         };
         steps.push({ kind: "read", ...chain, count });
