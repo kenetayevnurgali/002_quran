@@ -411,3 +411,6 @@ Object.assign(window.I18N.kk, {
 // Reading screen: page arrows show the page number (the shared "next" label reads "Готово" in lessons).
 Object.assign(window.I18N.ru, { pagePrev: "‹ Стр. {n}", pageNext: "Стр. {n} ›" });
 Object.assign(window.I18N.kk, { pagePrev: "‹ {n}-бет", pageNext: "{n}-бет ›" });
+// Basmala at the start of a surah, learned like an ayah.
+Object.assign(window.I18N.ru, { basmala: "«Бисмиллях»", basmalaShort: "Бисм." });
+Object.assign(window.I18N.kk, { basmala: "«Бисмиллә»", basmalaShort: "Бисм." });

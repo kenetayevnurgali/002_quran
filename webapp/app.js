@@ -499,7 +499,7 @@
             return `<span class="w ${cls}" data-key="${w.verseKey}">${esc(w.text)}</span>`;
           })
           .join(" ");
-        return `<div class="line">${words}</div>`;
+        return `<div class="${lineClass(l)}">${words}</div>`;
       })
       .join("");
     root.innerHTML = `${backBar()}
@@ -589,7 +589,7 @@
     const status = playing ? t("playing", { i: playback.i, n: playback.n }) : "";
     return `
       <section class="card">
-        <h2>${esc(t("ayah", { key: verse.key }))}</h2>
+        <h2>${esc(t("ayah", { key: keyLabel(verse.key) }))}</h2>
         ${partsHtml}
         <button id="listen">${esc(playing ? t("stop") : t("listen", { n }))}</button>
         <p class="muted center" id="status">${esc(status)}</p>
@@ -717,14 +717,20 @@
     }
   }
 
+  // The basmala line is centred, as in the mushaf.
+  const lineClass = (l) => (l.items.every((w) => Q.isBasmala(w.verseKey)) ? "line basmala" : "line");
+
+  // The basmala ("S:0") is named, not numbered.
+  const keyLabel = (key) => (Q.isBasmala(key) ? t("basmala") : key);
+
   function stepText(step) {
     const n = step.count;
     if (["page", "half", "segment", "surah"].includes(step.scope)) {
       return t(`st_${step.kind}_${step.scope}`, { h: step.half, p: step.page, n });
     }
-    if (step.scope === "chain") return t("st_chain_" + step.kind, { from: step.from.key, key: step.to.key, n });
+    if (step.scope === "chain") return t("st_chain_" + step.kind, { from: keyLabel(step.from.key), key: keyLabel(step.to.key), n });
     const u = step.unit;
-    const v = { p: u.part, pp: u.parts, key: u.key, n };
+    const v = { p: u.part, pp: u.parts, key: keyLabel(u.key), n };
     if (step.kind === "listen") return t("st_listen_unit", v);
     return t((step.kind === "read" ? "st_read_" : "st_recite_") + (u.part ? "part" : "unit"), v);
   }
@@ -735,7 +741,7 @@
       const keys = new Set(step.keys);
       const verses = lesson.verses.filter((v) => keys.has(v.key));
       const lines = Q.pageLines(verses)
-        .map((l) => `<div class="line">${l.items.map((w) => `<span class="w ${w.end ? "end" : ""}">${esc(w.text)}</span>`).join(" ")}</div>`)
+        .map((l) => `<div class="${lineClass(l)}">${l.items.map((w) => `<span class="w ${w.end ? "end" : ""}">${esc(w.text)}</span>`).join(" ")}</div>`)
         .join("");
       return `<div class="mushaf" dir="rtl" lang="ar">${lines}</div>`;
     }
@@ -841,7 +847,7 @@
   function ayahPicker(step) {
     const current = step.scope === "unit" ? step.unit.key : step.scope === "chain" ? step.to.key : null;
     const chips = lesson.verses.map((v) =>
-      `<button class="ayahbtn ${v.key === current ? "on" : ""}" data-key="${v.key}" aria-label="${esc(t("ayahN", { key: v.key }))}">${v.number}</button>`).join("");
+      `<button class="ayahbtn ${v.key === current ? "on" : ""}" data-key="${v.key}" aria-label="${esc(t("ayahN", { key: keyLabel(v.key) }))}">${v.number === 0 ? esc(t("basmalaShort")) : v.number}</button>`).join("");
     return `<p class="hint">${esc(t(Q.isSurahUnit(lesson.page) ? "pickAyahSurah" : "pickAyah"))}</p><div class="ayahs">${chips}</div>`;
   }
 
@@ -999,7 +1005,7 @@
   function renderReview(note) {
     const n = profile.repeats || 5;
     const lines = Q.pageLines(review.verses)
-      .map((l) => `<div class="line">${l.items.map((w) => `<span class="w ${w.end ? "end" : ""}">${esc(w.text)}</span>`).join(" ")}</div>`)
+      .map((l) => `<div class="${lineClass(l)}">${l.items.map((w) => `<span class="w ${w.end ? "end" : ""}">${esc(w.text)}</span>`).join(" ")}</div>`)
       .join("");
     const actions = review.count < n
       ? `<button id="rv_count">${esc(t("repeatedCount", { k: review.count, n }))}</button>`

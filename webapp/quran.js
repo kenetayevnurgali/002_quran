@@ -38,7 +38,8 @@
 
   function audioUrl(verseKey, reciter) {
     const r = RECITERS[reciter] || RECITERS.ayyub;
-    const [s, a] = verseKey.split(":").map(Number);
+    let [s, a] = verseKey.split(":").map(Number);
+    if (a === 0) [s, a] = [1, 1]; // basmala: the reciter's al-Fatiha 1:1 (everyayah has no separate file per surah)
     return `${AUDIO}/${r.folder}/${pad3(s)}${pad3(a)}.mp3`;
   }
 
@@ -156,12 +157,32 @@
     return verses;
   }
 
-  // A progress unit is a mushaf page (al-Baqarah) or a whole surah (1000 + number).
-  function fetchUnit(id, fetchImpl, storage, localText) {
-    return isSurahUnit(id) ? fetchSurah(surahOfUnit(id), fetchImpl, storage, localText) : fetchPage(id, fetchImpl, storage, localText);
+  // Basmala at the start of every surah except al-Fatiha (there it is ayah 1) and at-Tawba (none), as in the mushaf:
+  // its own line right before ayah 1, learned like an ayah. Key "S:0", shown without an ayah number.
+  const BASMALA = ["بِسۡمِ", "ٱللَّهِ", "ٱلرَّحۡمَٰنِ", "ٱلرَّحِيمِ"];
+  const isBasmala = (key) => /:0$/.test(key);
+  function withBasmala(verses) {
+    const out = [];
+    for (const v of verses) {
+      const [s, a] = v.key.split(":").map(Number);
+      if (a === 1 && s !== 1 && s !== 9 && !verses.some((x) => x.key === s + ":0")) {
+        const first = v.words[0] || { line: 1, page: v.page };
+        const line = first.line - 1, page = first.page;
+        out.push({ key: s + ":0", number: 0, page: v.page, plain: false, basmala: true,
+          words: BASMALA.map((text) => ({ text, line, page, end: false })) });
+      }
+      out.push(v);
+    }
+    return out;
   }
 
-  const api = { SURAHS, SURAH_UNIT, isSurahUnit, surahOfUnit, fetchSurah, fetchUnit, RECITERS, STOP_MARKS, audioUrl, normalizeVerse, pageLines, splitVerse, partText, fetchPage };
+  // A progress unit is a mushaf page (al-Baqarah) or a whole surah (1000 + number).
+  function fetchUnit(id, fetchImpl, storage, localText) {
+    const p = isSurahUnit(id) ? fetchSurah(surahOfUnit(id), fetchImpl, storage, localText) : fetchPage(id, fetchImpl, storage, localText);
+    return p.then(withBasmala);
+  }
+
+  const api = { BASMALA, isBasmala, withBasmala, SURAHS, SURAH_UNIT, isSurahUnit, surahOfUnit, fetchSurah, fetchUnit, RECITERS, STOP_MARKS, audioUrl, normalizeVerse, pageLines, splitVerse, partText, fetchPage };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Quran = api;
 })(typeof window !== "undefined" ? window : globalThis);
