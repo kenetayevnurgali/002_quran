@@ -335,7 +335,7 @@
       <section class="card" id="surah_card">
         <h2>${esc(unitTitle(selected))}</h2>
         <div class="actions">
-          <button id="su_learn">${esc(st && st.status === "learning" ? t("continueThis") : t("learnSurah"))}</button>
+          <button id="su_learn">${esc(st && st.status === "learning" ? t("continueThis") : st && st.status === "learned" ? t("repeatLesson") : t("learnSurah"))}</button>
           ${!st || st.status !== "learned" ? `<button id="su_known" class="secondary">${esc(t("iKnowSurah"))}</button>` : ""}
           ${st ? `<button id="su_restart" class="secondary">${esc(t("restart"))}</button>` : ""}
           ${st ? `<button id="su_reset" class="secondary">${esc(t("resetMark"))}</button>` : ""}
@@ -419,7 +419,7 @@
         <h2>${esc(t("page", { n: selected }))}</h2>
         <p class="muted">${esc(state)}</p>
         <div class="actions">
-          <button id="pg_learn">${esc(t("learnThis"))}</button>
+          <button id="pg_learn">${esc(st && st.status === "learned" ? t("repeatLesson") : t("learnThis"))}</button>
           ${!st || st.status !== "learned" ? `<button id="pg_known" class="secondary">${esc(t("iKnowThis"))}</button>` : ""}
           ${st ? `<button id="pg_restart" class="secondary">${esc(t("restart"))}</button>` : ""}
           ${st ? `<button id="pg_reset" class="secondary">${esc(t("resetMark"))}</button>` : ""}
@@ -436,6 +436,7 @@
     if (!selected) return;
     const fail = () => { document.getElementById("note").textContent = t("error"); };
     document.getElementById("pg_learn").onclick = async () => {
+      if (st && st.status === "learned") return openLesson(selected, undefined, true); // repetition: start page stays
       try {
         profile = await api("PATCH", "/api/me", { start_page: selected });
         openLesson(selected);
@@ -508,7 +509,8 @@
 
   // ---------- Reading screen ----------
   async function openPage(page) {
-    // A page of al-Baqarah that is not learned yet opens as its lesson, right at the current step with its counter.
+    // A page of al-Baqarah opens as its lesson, right at the current step with its counter
+    // (a learned page: the whole lesson again from the start, as a repetition).
     if (pageLessonMode(page)) return openLesson(page, undefined, true);
     stopAudio();
     view = { name: "page", page, verses: [], selected: null };
@@ -551,11 +553,12 @@
     bindPanel();
   }
 
-  // Lesson state of an al-Baqarah page: "start" (not begun), "continue" (in progress) or null (learned / not al-Baqarah).
+  // Lesson state of an al-Baqarah page: "start" (not begun), "continue" (in progress), "repeat" (learned:
+  // the full lesson again from step 1, the page stays learned) or null (not al-Baqarah).
   function pageLessonMode(page) {
     if (page < SURAH.firstPage || page > SURAH.lastPage) return null;
     const st = pageState(page);
-    if (st && st.status === "learned") return null;
+    if (st && st.status === "learned") return "repeat";
     return st && st.step > 0 ? "continue" : "start";
   }
 
@@ -727,9 +730,11 @@
       const verses = await loadVerses(page);
       const steps = window.Method.buildSteps(verses, profile.repeats || 5, { bySurah: Q.isSurahUnit(page) });
       const st = pageState(page);
-      const index = Math.min(startAt != null ? startAt : st ? st.step : 0, steps.length - 1);
+      // A learned page or surah: the whole lesson again from step 1 (counters at 0). It stays learned.
+      const repeat = !!(st && st.status === "learned");
+      const index = Math.min(startAt != null ? startAt : st && !repeat ? st.step : 0, steps.length - 1);
       // At the very start of a lesson, a screen first explains how the lesson works.
-      lesson = { page, verses, steps, index, count: 0, peek: false, listened: false, heard: 0, intro: index === 0 && !inPage, inPage: !!inPage };
+      lesson = { page, verses, steps, index, count: 0, peek: false, listened: false, heard: 0, intro: index === 0 && !inPage && !repeat, inPage: !!inPage, repeat };
       renderLesson();
     } catch (e) {
       root.innerHTML = `${backBar()}<p class="muted">${esc(t("textError"))}</p>`;
@@ -911,6 +916,7 @@
   }
 
   async function saveStep(status) {
+    if (lesson.repeat) return; // a repetition of a learned page does not change its progress
     const body = { step: lesson.index, status };
     const local = pageState(lesson.page);
     if (local) Object.assign(local, body);
@@ -930,7 +936,8 @@
     tg.HapticFeedback && tg.HapticFeedback.notificationOccurred("success");
     root.innerHTML = `${backBar()}
       <section class="card center">
-        <h2>${esc(Q.isSurahUnit(lesson.page) ? t("surahLearned", { name: unitTitle(lesson.page) }) : t("pageLearned", { page: lesson.page }))}</h2>
+        <h2>${esc(lesson.repeat ? t("repeatDone", { name: unitTitle(lesson.page) })
+          : Q.isSurahUnit(lesson.page) ? t("surahLearned", { name: unitTitle(lesson.page) }) : t("pageLearned", { page: lesson.page }))}</h2>
         <button id="home">${esc(t("toHome"))}</button>
       </section>`;
     document.getElementById("home").onclick = async () => { tg.BackButton && tg.BackButton.hide(); await loadToday(); renderHome(); };
