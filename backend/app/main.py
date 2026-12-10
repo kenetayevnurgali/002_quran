@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .bot import HttpTelegramClient, TelegramClient, handle_update, pick_language
@@ -313,12 +313,16 @@ def create_app(settings: Settings | None = None, telegram: TelegramClient | None
         user: Annotated[User, Depends(current_user)],
         s: Annotated[AsyncSession, Depends(session)],
     ):
-        """Testing: all page/surah marks and lesson steps are removed. Review and check-in history is kept."""
-        rows = (await s.execute(select(PageProgress).where(PageProgress.user_id == user.id))).scalars().all()
-        for row in rows:
-            await s.delete(row)
+        """Fresh start for this person only: page/surah marks, lesson steps, review and check-in history,
+        activity and reminder counters are removed. The account and its settings are kept."""
+        pages = (await s.execute(delete(PageProgress).where(PageProgress.user_id == user.id))).rowcount or 0
+        reviews = (await s.execute(delete(ReviewLog).where(ReviewLog.user_id == user.id))).rowcount or 0
+        checkins = (await s.execute(delete(CheckIn).where(CheckIn.user_id == user.id))).rowcount or 0
+        user.last_active_date = None
+        user.last_reminded_date = None
+        user.reminder_count = 0
         await s.commit()
-        return {"ok": True, "removed": len(rows)}
+        return {"ok": True, "removed": pages, "pages": pages, "reviews": reviews, "checkins": checkins}
 
     @app.post("/api/onboarding", response_model=Profile)
     async def onboarding(
