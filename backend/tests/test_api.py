@@ -209,7 +209,7 @@ async def test_cron_remind_sends_once_at_hour(ctx):
 
 async def test_onboarding_can_be_corrected_and_pages_reset(ctx):
     client, _ = ctx
-    h = auth()
+    h = auth({"id": 99, "first_name": "X"})  # owner: only ADMIN_IDS may reset everything
     await client.post("/api/auth", headers=h)
     await client.post("/api/onboarding", json={"known_pages": [2, 3, 4, 5, 6, 7], "start_page": 8}, headers=h)
     await client.put("/api/progress/8", json={"step": 4}, headers=h)
@@ -275,23 +275,26 @@ async def test_bot_uses_language_chosen_in_app(ctx):
     assert tg.sent[-1][2]["inline_keyboard"][0][0]["text"] == "Жаттауды ашу"
 
 
-async def test_reset_all_is_a_fresh_start_for_this_person_only(ctx):
+async def test_reset_all_is_a_fresh_start_for_the_owner_only(ctx):
     client, _ = ctx
-    other = auth({"id": 99, "first_name": "X"})
-    for h in (auth(), other):
+    owner = auth({"id": 99, "first_name": "X"})  # in ADMIN_IDS
+    student = auth()
+    for h in (owner, student):
         await client.post("/api/auth", headers=h)
         await client.patch("/api/me", json={"reciter": "husary", "old_pages_per_day": 4}, headers=h)
         await client.post("/api/onboarding", json={"known_pages": [2, 3], "start_page": 4}, headers=h)
         await client.put("/api/progress/4", headers=h, json={"step": 7})
         await client.post("/api/checkin", headers=h, json={"yesterday": "0", "old": "1-5"})
         await client.post("/api/review/2", headers=h, json={"rating": "easy", "repeats": 5})
-    r = (await client.delete("/api/progress", headers=auth())).json()
+    # a student cannot wipe their progress (no button, and the server refuses)
+    assert (await client.delete("/api/progress", headers=student)).status_code == 403
+    r = (await client.delete("/api/progress", headers=owner)).json()
     assert r == {"ok": True, "removed": 3, "pages": 3, "reviews": 1, "checkins": 1}
-    assert (await client.get("/api/progress", headers=auth())).json() == []
-    again = (await client.delete("/api/progress", headers=auth())).json()
+    assert (await client.get("/api/progress", headers=owner)).json() == []
+    again = (await client.delete("/api/progress", headers=owner)).json()
     assert again == {"ok": True, "removed": 0, "pages": 0, "reviews": 0, "checkins": 0}
-    me = (await client.get("/api/me", headers=auth())).json()
+    me = (await client.get("/api/me", headers=owner)).json()
     assert me["reciter"] == "husary" and me["old_pages_per_day"] == 4
-    # the other student keeps everything
-    assert len((await client.get("/api/progress", headers=other)).json()) == 3
-    assert (await client.get("/api/today", headers=other)).json()["checkin_needed"] is False
+    # the student keeps everything
+    assert len((await client.get("/api/progress", headers=student)).json()) == 3
+    assert (await client.get("/api/today", headers=student)).json()["checkin_needed"] is False

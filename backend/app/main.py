@@ -314,7 +314,10 @@ def create_app(settings: Settings | None = None, telegram: TelegramClient | None
         s: Annotated[AsyncSession, Depends(session)],
     ):
         """Fresh start for this person only: page/surah marks, lesson steps, review and check-in history,
-        activity and reminder counters are removed. The account and its settings are kept."""
+        activity and reminder counters are removed. The account and its settings are kept.
+        Only for the owner (ADMIN_IDS): students must not wipe months of work by accident."""
+        if user.id not in settings.admin_ids:
+            raise HTTPException(403, "not an admin")
         pages = (await s.execute(delete(PageProgress).where(PageProgress.user_id == user.id))).rowcount or 0
         reviews = (await s.execute(delete(ReviewLog).where(ReviewLog.user_id == user.id))).rowcount or 0
         checkins = (await s.execute(delete(CheckIn).where(CheckIn.user_id == user.id))).rowcount or 0

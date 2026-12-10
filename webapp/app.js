@@ -95,17 +95,18 @@
         <button id="save">${esc(t("save"))}</button>
         <p class="hint">${esc(t("yourId", { id: profile.id }))}</p>
         <p class="muted" id="note">${note ? esc(note) : ""}</p>
-        <details class="testing">
+        ${profile.is_admin ? `<details class="testing">
           <summary>${esc(t("testingTitle"))}</summary>
           <p class="hint">${esc(t("resetAllHint"))}</p>
           <div class="actions" id="reset_all_box"><button id="reset_all" class="secondary danger">${esc(t("resetAll"))}</button></div>
-        </details>
+        </details>` : ""}
       </section>`;
     bindHome();
     document.getElementById("theme").onchange = (e) => { theme = e.target.value; localStorage.setItem("theme", theme); applyTheme(); };
     document.getElementById("save").onclick = save;
     // Testing: forget all learned pages and surahs (asks first).
-    document.getElementById("reset_all").onclick = () => {
+    const resetBtn = document.getElementById("reset_all");
+    if (resetBtn) resetBtn.onclick = () => {
       const box = document.getElementById("reset_all_box");
       box.innerHTML = `<p class="confirm">${esc(t("resetAllAsk"))}</p>
         <button id="reset_all_yes" class="danger">${esc(t("resetAllYes"))}</button>
