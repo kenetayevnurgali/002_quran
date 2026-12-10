@@ -3,7 +3,7 @@
   const Q = window.Quran;
   // Test phase only: owner's "Прослушал — тест" button. When the person closes the test, set to false
   // (listening must never be skipped: it is a key part of hifz).
-  const TEST_LISTEN_BUTTON = true;
+  const TEST_LISTEN_BUTTON = false;
   const SURAH = Q.SURAHS[2]; // test scope: al-Baqarah only
   const root = document.getElementById("app");
   const audio = new Audio();
