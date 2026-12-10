@@ -113,10 +113,10 @@
       document.getElementById("reset_all_no").onclick = () => renderHome();
       document.getElementById("reset_all_yes").onclick = async () => {
         try {
-          await api("DELETE", "/api/progress");
+          const r = await api("DELETE", "/api/progress");
           progress = await api("GET", "/api/progress");
           await loadToday();
-          renderHome(t("resetAllDone"));
+          renderHome(t("resetAllDone", { pages: r.pages || 0, reviews: r.reviews || 0, checkins: r.checkins || 0 }));
         } catch (e) { renderHome(t("error")); }
       };
     };

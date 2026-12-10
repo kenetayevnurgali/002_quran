@@ -273,3 +273,25 @@ async def test_bot_uses_language_chosen_in_app(ctx):
     await client.post("/telegram/webhook", json=update, headers={"X-Telegram-Bot-Api-Secret-Token": "s3cret"})
     assert "Ассаламу алейкум" in tg.sent[-1][1]
     assert tg.sent[-1][2]["inline_keyboard"][0][0]["text"] == "Жаттауды ашу"
+
+
+async def test_reset_all_is_a_fresh_start_for_this_person_only(ctx):
+    client, _ = ctx
+    other = auth({"id": 99, "first_name": "X"})
+    for h in (auth(), other):
+        await client.post("/api/auth", headers=h)
+        await client.patch("/api/me", json={"reciter": "husary", "old_pages_per_day": 4}, headers=h)
+        await client.post("/api/onboarding", json={"known_pages": [2, 3], "start_page": 4}, headers=h)
+        await client.put("/api/progress/4", headers=h, json={"step": 7})
+        await client.post("/api/checkin", headers=h, json={"yesterday": "0", "old": "1-5"})
+        await client.post("/api/review/2", headers=h, json={"rating": "easy", "repeats": 5})
+    r = (await client.delete("/api/progress", headers=auth())).json()
+    assert r == {"ok": True, "removed": 3, "pages": 3, "reviews": 1, "checkins": 1}
+    assert (await client.get("/api/progress", headers=auth())).json() == []
+    again = (await client.delete("/api/progress", headers=auth())).json()
+    assert again == {"ok": True, "removed": 0, "pages": 0, "reviews": 0, "checkins": 0}
+    me = (await client.get("/api/me", headers=auth())).json()
+    assert me["reciter"] == "husary" and me["old_pages_per_day"] == 4
+    # the other student keeps everything
+    assert len((await client.get("/api/progress", headers=other)).json()) == 3
+    assert (await client.get("/api/today", headers=other)).json()["checkin_needed"] is False
