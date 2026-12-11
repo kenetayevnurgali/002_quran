@@ -72,6 +72,7 @@ const skipBriefs = async () => {
   for (let k = 0; k < 3; k++) {
     const b = $("intro_go") || $("brief_go");
     if (!b) return;
+    if (b.id === "intro_go") assert.match($("one_sitting").textContent, /за один присест/, "intro starts with the one-sitting reminder");
     briefs[b.id === "intro_go" ? "intro" : "brief"] += 1;
     b.click(); await tick();
   }
@@ -278,9 +279,11 @@ test("Сура аль-Бакара: the page screen is the lesson itself, with t
   assert.ok(!$("intro_go") && !$("brief_go"), "no separate instruction screens");
   assert.ok($("pg_prev") && $("pg_next"), "page arrows");
   assert.match(win.document.querySelector(".instruction").textContent, /Прочитайте всю страницу/);
+  assert.match($("one_sitting").textContent, /за один присест/, "one-sitting reminder on the first step");
   assert.match($("count").textContent, /Прочитал \(0\/2\)/);
   $("count").click(); await tick(); $("count").click(); await tick();
   $("next").click(); await tick(); await tick();
+  assert.ok(!$("one_sitting"), "reminder only on the first step");
   assert.match(win.document.querySelector(".instruction").textContent, /Прослушайте всю страницу/);
   assert.ok($("play"));
   // Back home and in again: the page opens at the same step, with its counter (no "continue, step 2" button).
@@ -328,9 +331,11 @@ test("a learned page opens with the full lesson again (counter at 0) and stays l
   await click("pg_learn");
   assert.ok($("pg_prev") && $("pg_next"), "page screen with arrows");
   assert.match(win.document.querySelector(".instruction").textContent, /Прочитайте всю страницу/);
+  assert.match($("one_sitting").textContent, /за один присест/, "one-sitting reminder on the first step");
   assert.match($("count").textContent, /Прочитал \(0\/2\)/);
   $("count").click(); await tick(); $("count").click(); await tick();
   $("next").click(); await tick(); await tick();
+  assert.ok(!$("one_sitting"), "reminder only on the first step");
   assert.match(win.document.querySelector(".instruction").textContent, /Прослушайте всю страницу/);
   const row = server.progress.find((p) => p.page === 11);
   assert.strictEqual(row.status, "learned", "still learned");

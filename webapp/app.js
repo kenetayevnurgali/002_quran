@@ -786,6 +786,7 @@
     root.innerHTML = `${backBar()}
       <section class="card brief">
         <h2>${esc(t("introTitle"))}</h2>
+        <p class="gentle" id="one_sitting">${esc(t("oneSitting"))}</p>
         <ol class="intro">${items}</ol>
         <p class="muted">${esc(t("introNote"))}</p>
         <div class="actions"><button id="intro_go">${esc(t("introGo"))}</button></div>
@@ -846,6 +847,7 @@
       ${header}
       <div class="bar"><div style="width:${pct}%"></div></div>
       ${ayahPicker(step)}
+      ${lesson.inPage && lesson.index === 0 ? `<p class="gentle" id="one_sitting">${esc(t("oneSitting"))}</p>` : ""}
       <p class="instruction">${esc(stepText(step))}</p>
       ${stepTextHtml(step)}
       <div class="actions sticky">${actions}
