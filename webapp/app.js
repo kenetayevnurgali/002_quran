@@ -72,6 +72,7 @@
       <button id="surahs" class="secondary">${esc(t("surahsJuz30"))}</button>
       <button id="mypages" class="secondary">${esc(t("myPages"))}</button>
       ${profile.is_admin ? `<button id="students" class="secondary">${esc(t("students"))}</button>` : ""}
+      ${profile.is_admin ? `<div class="actions" id="reset_all_box"><button id="reset_all" class="secondary danger">${esc(t("resetAll"))}</button></div>` : ""}
       <section class="card">
         <h2>${esc(t("settings"))}</h2>
         <label>${esc(t("reciter"))}<select id="reciter">${reciterOptions}</select></label>
@@ -95,16 +96,11 @@
         <button id="save">${esc(t("save"))}</button>
         <p class="hint">${esc(t("yourId", { id: profile.id }))}</p>
         <p class="muted" id="note">${note ? esc(note) : ""}</p>
-        ${profile.is_admin ? `<details class="testing">
-          <summary>${esc(t("testingTitle"))}</summary>
-          <p class="hint">${esc(t("resetAllHint"))}</p>
-          <div class="actions" id="reset_all_box"><button id="reset_all" class="secondary danger">${esc(t("resetAll"))}</button></div>
-        </details>` : ""}
       </section>`;
     bindHome();
     document.getElementById("theme").onchange = (e) => { theme = e.target.value; localStorage.setItem("theme", theme); applyTheme(); };
     document.getElementById("save").onclick = save;
-    // Testing: forget all learned pages and surahs (asks first).
+    // Owner only: fresh start, forgets all own progress and history (asks first).
     const resetBtn = document.getElementById("reset_all");
     if (resetBtn) resetBtn.onclick = () => {
       const box = document.getElementById("reset_all_box");
@@ -117,7 +113,8 @@
           const r = await api("DELETE", "/api/progress");
           progress = await api("GET", "/api/progress");
           await loadToday();
-          renderHome(t("resetAllDone", { pages: r.pages || 0, reviews: r.reviews || 0, checkins: r.checkins || 0 }));
+          homeNote = t("resetAllDone", { pages: r.pages || 0, reviews: r.reviews || 0, checkins: r.checkins || 0 });
+          renderHome();
         } catch (e) { renderHome(t("error")); }
       };
     };
