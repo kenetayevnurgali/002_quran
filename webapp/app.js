@@ -822,7 +822,7 @@
         : `<button id="next">${esc(t("next"))}</button>`;
       if (step.kind === "recite") {
         actions += `<button id="miss" class="secondary">${esc(t("mistake"))}</button>
-          <button id="peek" class="secondary" ${lesson.peek || (lesson.hints || 0) >= hintBudget(step) ? "disabled" : ""}>${esc(t("hint2s", { k: hintBudget(step) - (lesson.hints || 0) }))}</button>`;
+          <button id="peek" class="secondary" ${lesson.peek || (lesson.hints || 0) >= hintBudget(step) ? "disabled" : ""}>${esc(t("hintFor", { s: hintSeconds(step), k: hintBudget(step) - (lesson.hints || 0) }))}</button>`;
       }
     } else if (step.kind === "listen") {
       const playing = playback && playback.lesson;
@@ -858,7 +858,7 @@
     on("pg_next", () => openPage(pg + 1));
     on("count", () => { lesson.count += 1; tg.HapticFeedback && tg.HapticFeedback.impactOccurred("light"); renderLesson(); });
     on("next", () => advance());
-    // A hint, not reading: the text shows for 2 seconds, then hides again (can be pressed again).
+    // A hint, not reading: the text shows for a few seconds (hintSeconds), then hides again (can be pressed again).
     on("peek", () => {
       if ((lesson.hints || 0) >= hintBudget(step)) return;
       const at = lesson.index;
@@ -868,7 +868,7 @@
       clearTimeout(lesson.peekTimer);
       lesson.peekTimer = setTimeout(() => {
         if (lesson && lesson.index === at && lesson.peek) { lesson.peek = false; renderLesson(); }
-      }, 2000);
+      }, hintSeconds(step) * 1000);
     });
     on("miss", () => {
       // Back to reading the same text again (this ayah, or this chain).
@@ -902,6 +902,12 @@
   // Hints for a from-memory step: 3 per ayah for all its repetitions together (a chain: 3 × its ayahs).
   function hintBudget(step) {
     return 3 * Math.max(1, step.keys.length);
+  }
+
+  // How long a hint stays: 4 s when the whole mushaf page is recited (in a big font the person has to
+  // scroll down to the forgotten ayah), 2 s in all other steps (person, 2026-12-23).
+  function hintSeconds(step) {
+    return step.scope === "page" ? 4 : 2;
   }
 
   function goTo(index) {
