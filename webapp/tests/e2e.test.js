@@ -265,11 +265,31 @@ test("start a page over (asks first), and reset all progress from settings", asy
   assert.match(win.document.querySelector(".instruction").textContent, /всю страницу/);
   win.document.querySelector('[data-back]').click(); await tick(); await tick();
   assert.ok(server.progress.length > 0);
+  // One chosen page: back to step 1, the other pages stay.
+  server.progress.push({ page: 10, status: "learning", step: 6, known_before: false });
+  await click("mypages"); // any screen and back: the home list is drawn from the app's own copy
+  win.document.querySelector('.mypages [data-p="11"]').click(); await tick();
+  await click("pg_known");
+  win.document.querySelector('[data-back]').click(); await tick(); await tick();
+  const row = (p) => win.document.querySelector(`[data-reset="${p}"]`);
+  await click("reset");
+  assert.match(row(10).textContent, /Страница 10/);
+  row(10).click(); await tick();
+  assert.match(text(), /Сбросить «Страница 10»\?/);
+  await click("reset_no");
+  assert.ok(row(10) && server.progress.some((p) => p.page === 10), "cancel keeps the page and returns to the list");
+  row(10).click(); await tick();
+  await click("reset_yes"); await tick();
+  assert.ok(!server.progress.some((p) => p.page === 10), "page 10 is not started any more");
+  assert.ok(server.progress.some((p) => p.page === 11), "other pages stay");
+  assert.match(text(), /Сброшено: Страница 10/);
+  await click("reset");
+  assert.ok(!row(10) && row(11));
   await click("reset_all");
-  await click("reset_all_no");
+  await click("reset_no");
   assert.ok(server.progress.length > 0, "cancel keeps everything");
   await click("reset_all");
-  await click("reset_all_yes");
+  await click("reset_yes"); await tick();
   assert.deepStrictEqual(server.progress, []);
   assert.match(text(), /Весь прогресс сброшен/);
 });
