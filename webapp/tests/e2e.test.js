@@ -113,7 +113,7 @@ test("onboarding, full lesson with a mistake, page saved as learned", async () =
   assert.match(steps[0], /Прочитайте всю страницу/);
   assert.match(steps[1], /всю страницу/);
   assert.match(steps[2], /1-ю половину/);
-  assert.strictEqual(steps[4], "Прочитайте аят 2:49 вслух 2 раз.");
+  assert.strictEqual(steps[4], "Прочитайте аят 2:49 вслух 4 раз.");
   assert.match(steps[5], /Послушайте аят 2:49/);
   assert.match(steps[6], /Расскажите аят 2:49 наизусть/);
   assert.match(steps[7], /Расскажите 1-ю половину страницы наизусть/);
@@ -320,8 +320,8 @@ test("Сура аль-Бакара: the page screen is the lesson itself, with t
   assert.ok($("pg_prev") && $("pg_next"), "page arrows");
   assert.match(win.document.querySelector(".instruction").textContent, /Прочитайте всю страницу/);
   assert.match($("one_sitting").textContent, /за один присест/, "one-sitting reminder on the first step");
-  assert.match($("count").textContent, /Прочитал \(0\/2\)/);
-  $("count").click(); await tick(); $("count").click(); await tick();
+  assert.match($("count").textContent, /Прочитал \(0\/4\)/);
+  while ($("count")) { $("count").click(); await tick(); }
   $("next").click(); await tick(); await tick();
   assert.ok(!$("one_sitting"), "reminder only on the first step");
   assert.match(win.document.querySelector(".instruction").textContent, /Прослушайте всю страницу/);
@@ -372,8 +372,8 @@ test("a learned page opens with the full lesson again (counter at 0) and stays l
   assert.ok($("pg_prev") && $("pg_next"), "page screen with arrows");
   assert.match(win.document.querySelector(".instruction").textContent, /Прочитайте всю страницу/);
   assert.match($("one_sitting").textContent, /за один присест/, "one-sitting reminder on the first step");
-  assert.match($("count").textContent, /Прочитал \(0\/2\)/);
-  $("count").click(); await tick(); $("count").click(); await tick();
+  assert.match($("count").textContent, /Прочитал \(0\/4\)/);
+  while ($("count")) { $("count").click(); await tick(); }
   $("next").click(); await tick(); await tick();
   assert.ok(!$("one_sitting"), "reminder only on the first step");
   assert.match(win.document.querySelector(".instruction").textContent, /Прослушайте всю страницу/);
@@ -383,7 +383,7 @@ test("a learned page opens with the full lesson again (counter at 0) and stays l
   // Arrows from a neighbouring page back to the learned page: the lesson again, from the start.
   $("pg_prev").click(); await tick(); await tick();
   $("pg_next").click(); await tick(); await tick();
-  assert.match($("count").textContent, /Прочитал \(0\/2\)/);
+  assert.match($("count").textContent, /Прочитал \(0\/4\)/);
 });
 
 test("reciting the whole page: a hint stays for 4 seconds (2 in the other steps)", async () => {

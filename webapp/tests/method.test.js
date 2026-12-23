@@ -17,7 +17,7 @@ test("the sister's order: page, then each half (ayahs, chain, recite the half), 
   const steps = M.buildSteps(page, 5);
   const k = steps.map((s) => `${s.kind}:${s.scope}`);
   assert.deepStrictEqual(k.slice(0, 4), ["read:page", "listen:page", "read:half", "listen:half"]);
-  // ayah 1: read 5 → listen 5 → recite once
+  // ayah 1: read 10 → listen 5 → recite once
   assert.deepStrictEqual(k.slice(4, 7), ["read:unit", "listen:unit", "recite:unit"]);
   assert.deepStrictEqual(steps[5].keys, ["2:1"], "listen plays only this ayah");
   assert.strictEqual(steps[6].count, 1, "recite once");
@@ -33,10 +33,20 @@ test("the sister's order: page, then each half (ayahs, chain, recite the half), 
   assert.strictEqual(M.firstStepOf(steps, "2:4"), 22);
 });
 
-test("repeat count is configurable; reciting from memory is once", () => {
+test("every reading step is ×10, listening ×5, reciting from memory once (also parts of a long ayah)", () => {
+  const long = { key: "2:5", words: [
+    w("a", 1), w("b ۚ", 2), w("c", 3), w("d ۖ", 4), w("e", 5), w("f", 5), w("g", 6), w("٥", 6, true)] };
+  const steps = [...M.buildSteps(page), ...M.buildSteps([long]), ...M.buildSteps(page, 5, { bySurah: true })];
+  const times = { read: 10, listen: 5, recite: 1 };
+  for (const scope of ["page", "half", "unit", "chain", "surah"]) assert.ok(steps.some((s) => s.kind === "read" && s.scope === scope), scope);
+  assert.ok(steps.some((s) => s.kind === "read" && s.unit && s.unit.part), "a part of a long ayah");
+  for (const s of steps) assert.strictEqual(s.count, times[s.kind], `${s.kind}:${s.scope}`);
+});
+
+test("repeat count is configurable; reading is twice the listening", () => {
   const steps = M.buildSteps(page, 7);
-  assert.ok(steps.filter((s) => s.kind !== "recite").every((s) => s.count === 7));
-  assert.ok(steps.filter((s) => s.kind === "recite").every((s) => s.count === 1));
+  assert.ok(steps.filter((s) => s.kind === "read").every((s) => s.count === 14));
+  assert.ok(steps.filter((s) => s.kind === "listen").every((s) => s.count === 7));
 });
 
 test("long ayah becomes several units of the same verse", () => {
@@ -70,7 +80,7 @@ test("long ayah parts: read and recite each part, listen to the whole ayah once 
 test("short surahs: the surah is the unit; a long one is halved across pages, a short one is not", () => {
   const sv = (n, page, line) => ({ key: `78:${n}`, page, words: [w(`a${n}`, line), w(String(n), line, true)].map((x) => ({ ...x, page })) });
   const one = M.buildSteps([sv(1, 604, 3), sv(2, 604, 4)], 5, { bySurah: true }).map((s) => `${s.kind}:${s.scope}`);
-  // even a very short surah starts with the whole surah: read ×5, listen ×5
+  // even a very short surah starts with the whole surah: read ×10, listen ×5
   assert.deepStrictEqual(one.slice(0, 4), ["read:surah", "listen:surah", "read:unit", "listen:unit"]);
   assert.ok(!one.some((x) => x.endsWith(":half") || x.endsWith(":segment")));
   assert.deepStrictEqual(one.slice(-3), ["read:surah", "listen:surah", "recite:surah"]);
