@@ -227,6 +227,7 @@ test("hint in a from-memory step shows the text for 2 seconds only", async () =>
   await click("next");
   assert.match(win.document.querySelector(".instruction").textContent, /наизусть/);
   assert.ok(win.document.querySelector(".hidden-text"));
+  assert.match($("peek").textContent, /Подсказка на 2 секунды/);
   await click("peek");
   assert.ok(!win.document.querySelector(".hidden-text") && win.document.querySelector(".arabic"));
   await new Promise((r) => setTimeout(r, 2100));
@@ -344,4 +345,20 @@ test("a learned page opens with the full lesson again (counter at 0) and stays l
   $("pg_prev").click(); await tick(); await tick();
   $("pg_next").click(); await tick(); await tick();
   assert.match($("count").textContent, /Прочитал \(0\/2\)/);
+});
+
+test("reciting the whole page: a hint stays for 4 seconds (2 in the other steps)", async () => {
+  win.document.querySelector("[data-back]") && win.document.querySelector("[data-back]").click(); await tick(); await tick();
+  // Page 13 is at its last step (a step past the end opens the last one): recite the whole page.
+  server.progress.push({ page: 13, status: "learning", step: 999, known_before: false });
+  await click("mypages");
+  win.document.querySelector('.mypages [data-p="13"]').click(); await tick();
+  await click("pg_learn");
+  assert.match(win.document.querySelector(".instruction").textContent, /Расскажите всю страницу наизусть/);
+  assert.match($("peek").textContent, /Подсказка на 4 секунды/);
+  await click("peek");
+  await new Promise((r) => setTimeout(r, 3500));
+  assert.ok(win.document.querySelector(".mushaf") && !win.document.querySelector(".hidden-text"), "still shown after 3.5 s");
+  await new Promise((r) => setTimeout(r, 700));
+  assert.ok(win.document.querySelector(".hidden-text"), "hidden after 4 s");
 });
