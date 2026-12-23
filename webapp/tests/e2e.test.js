@@ -12,6 +12,7 @@ const page8 = { verses: [
 ]};
 
 const calls = [];
+let slowServer = null; // a promise: the server answers nothing until it resolves
 let server = { profile: { id: 1, first_name: "Нургали", language: "ru", reciter: "ayyub", repeats: 2, start_page: null,
   old_pages_per_day: 2, remind_hour: 20, tz_offset_minutes: 300, reminders_on: true }, progress: [], reviews: [], checkins: [] };
 const todayPlan = () => {
@@ -25,6 +26,7 @@ async function fakeFetch(url, opts = {}) {
   const method = opts.method || "GET";
   calls.push(method + " " + url.replace("https://api.test", ""));
   const body = opts.body ? JSON.parse(opts.body) : null;
+  if (slowServer) await slowServer;
   const ok = (j) => ({ ok: true, status: 200, json: async () => j, text: async () => JSON.stringify(j) });
   if (url.includes("api.quran.com")) return ok(page8);
   if (url.endsWith("/api/auth")) return ok(server.profile);
@@ -120,7 +122,14 @@ test("onboarding, full lesson with a mistake, page saved as learned", async () =
 test("check-in before the lesson, then review an old page", async () => {
   assert.ok(briefs.intro >= 1, "lesson intro screen shown");
   assert.ok(briefs.brief >= 4, "separate instruction screens for page and halves");
-  await click("home"); // from the "page learned" screen
+  // From the "page learned" screen: home opens at once, even while the server is still silent.
+  let wake;
+  slowServer = new Promise((r) => { wake = r; });
+  $("home").click();
+  assert.ok($("mypages"), "home screen without waiting for the server");
+  $("start_page").value = "33"; // a setting being edited
+  slowServer = null; wake(); await tick(); await tick();
+  assert.strictEqual($("start_page").value, "33", "the daily plan arriving later keeps the edited setting");
   assert.match(text(), /Перед уроком/);
   const pick = (q, b) => win.document.querySelector(`.choices[data-q="${q}"] .choice[data-b="${b}"]`).click();
   await click("ci_send");
@@ -227,6 +236,7 @@ test("hint in a from-memory step shows the text for 2 seconds only", async () =>
   await click("next");
   assert.match(win.document.querySelector(".instruction").textContent, /наизусть/);
   assert.ok(win.document.querySelector(".hidden-text"));
+  assert.match($("peek").textContent, /Подсказка на 2 секунды/);
   await click("peek");
   assert.ok(!win.document.querySelector(".hidden-text") && win.document.querySelector(".arabic"));
   await new Promise((r) => setTimeout(r, 2100));
@@ -364,4 +374,20 @@ test("a learned page opens with the full lesson again (counter at 0) and stays l
   $("pg_prev").click(); await tick(); await tick();
   $("pg_next").click(); await tick(); await tick();
   assert.match($("count").textContent, /Прочитал \(0\/2\)/);
+});
+
+test("reciting the whole page: a hint stays for 4 seconds (2 in the other steps)", async () => {
+  win.document.querySelector("[data-back]") && win.document.querySelector("[data-back]").click(); await tick(); await tick();
+  // Page 13 is at its last step (a step past the end opens the last one): recite the whole page.
+  server.progress.push({ page: 13, status: "learning", step: 999, known_before: false });
+  await click("mypages");
+  win.document.querySelector('.mypages [data-p="13"]').click(); await tick();
+  await click("pg_learn");
+  assert.match(win.document.querySelector(".instruction").textContent, /Расскажите всю страницу наизусть/);
+  assert.match($("peek").textContent, /Подсказка на 4 секунды/);
+  await click("peek");
+  await new Promise((r) => setTimeout(r, 3500));
+  assert.ok(win.document.querySelector(".mushaf") && !win.document.querySelector(".hidden-text"), "still shown after 3.5 s");
+  await new Promise((r) => setTimeout(r, 700));
+  assert.ok(win.document.querySelector(".hidden-text"), "hidden after 4 s");
 });

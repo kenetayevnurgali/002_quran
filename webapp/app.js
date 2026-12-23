@@ -15,6 +15,8 @@
   let lesson = null; // { page, verses, steps, index, count, peek, listened }
   let today = null; // daily plan from /api/today
   let homeNote = ""; // gentle message shown on the home screen
+  let lastSave = null; // the latest progress save, still running or finished
+  let todayVersion = 0; // grows when the daily plan changes, so an older server answer is dropped
   let review = null; // { page, kind, verses, count, peek }
 
   const t = (key, vars) => {
@@ -63,9 +65,7 @@
       <h1>${esc(t("greeting", { name: profile.first_name }))}</h1>
       <p class="principle">${esc(t("principle"))}</p>
       ${homeNote ? `<p class="gentle">${esc(homeNote)}</p>` : ""}
-      ${checkinCard()}
-      ${reviewCard()}
-      ${today && !today.review_done && (today.fresh.length + today.old.length) ? `<p class="hint">${esc(t("reviewFirstHint"))}</p>` : ""}
+      <div id="daily">${dailyCards()}</div>
       ${lessonButton()}
       <button id="read" class="secondary">${esc(t("surahBaqarah"))}</button>
       ${surahContinueButton()}
@@ -157,6 +157,8 @@
     document.getElementById("reset_no").onclick = () => renderReset();
     document.getElementById("reset_yes").onclick = async (e) => {
       e.target.disabled = true;
+      // A lesson step still being saved must land first, or it would bring the page back after the reset.
+      try { await lastSave; } catch (err) { /* saveStep reports it */ }
       try { homeNote = await run(); } catch (err) { renderReset(t("error")); return; }
       await goHome();
     };
@@ -201,8 +203,9 @@
     view.name = "home";
     lesson = null;
     review = null;
-    await loadToday();
+    // Show the home screen at once; the daily plan is refreshed behind it (the free server can be slow).
     renderHome(note);
+    await refreshToday();
   }
 
   root.addEventListener("click", (e) => {
@@ -855,7 +858,7 @@
         : `<button id="next">${esc(t("next"))}</button>`;
       if (step.kind === "recite") {
         actions += `<button id="miss" class="secondary">${esc(t("mistake"))}</button>
-          <button id="peek" class="secondary" ${lesson.peek || (lesson.hints || 0) >= hintBudget(step) ? "disabled" : ""}>${esc(t("hint2s", { k: hintBudget(step) - (lesson.hints || 0) }))}</button>`;
+          <button id="peek" class="secondary" ${lesson.peek || (lesson.hints || 0) >= hintBudget(step) ? "disabled" : ""}>${esc(t("hintFor", { s: hintSeconds(step), k: hintBudget(step) - (lesson.hints || 0) }))}</button>`;
       }
     } else if (step.kind === "listen") {
       const playing = playback && playback.lesson;
@@ -891,7 +894,7 @@
     on("pg_next", () => openPage(pg + 1));
     on("count", () => { lesson.count += 1; tg.HapticFeedback && tg.HapticFeedback.impactOccurred("light"); renderLesson(); });
     on("next", () => advance());
-    // A hint, not reading: the text shows for 2 seconds, then hides again (can be pressed again).
+    // A hint, not reading: the text shows for a few seconds (hintSeconds), then hides again (can be pressed again).
     on("peek", () => {
       if ((lesson.hints || 0) >= hintBudget(step)) return;
       const at = lesson.index;
@@ -901,7 +904,7 @@
       clearTimeout(lesson.peekTimer);
       lesson.peekTimer = setTimeout(() => {
         if (lesson && lesson.index === at && lesson.peek) { lesson.peek = false; renderLesson(); }
-      }, 2000);
+      }, hintSeconds(step) * 1000);
     });
     on("miss", () => {
       // Back to reading the same text again (this ayah, or this chain).
@@ -937,6 +940,12 @@
     return 3 * Math.max(1, step.keys.length);
   }
 
+  // How long a hint stays: 4 s when the whole mushaf page is recited (in a big font the person has to
+  // scroll down to the forgotten ayah), 2 s in all other steps (person, 2026-12-23).
+  function hintSeconds(step) {
+    return step.scope === "page" ? 4 : 2;
+  }
+
   function goTo(index) {
     stopAudio();
     lesson.index = index;
@@ -958,7 +967,8 @@
     if (local) Object.assign(local, body);
     else progress.push({ page: lesson.page, known_before: false, ...body });
     try {
-      await api("PUT", "/api/progress/" + lesson.page, body);
+      lastSave = api("PUT", "/api/progress/" + lesson.page, body);
+      await lastSave;
     } catch (e) {
       const el = document.getElementById("status");
       if (el) el.textContent = t("saveError");
@@ -976,7 +986,7 @@
           : Q.isSurahUnit(lesson.page) ? t("surahLearned", { name: unitTitle(lesson.page) }) : t("pageLearned", { page: lesson.page }))}</h2>
         <button id="home">${esc(t("toHome"))}</button>
       </section>`;
-    document.getElementById("home").onclick = async () => { tg.BackButton && tg.BackButton.hide(); await loadToday(); renderHome(); };
+    document.getElementById("home").onclick = () => goHome();
   }
 
   // Plays the step's ayahs in order, the whole sequence `count` times.
@@ -1054,6 +1064,14 @@
       </section>`;
   }
 
+  // The part of the home screen that comes from the daily plan.
+  function dailyCards() {
+    const reviewFirst = today && !today.review_done && (today.fresh.length + today.old.length);
+    return `${checkinCard()}
+      ${reviewCard()}
+      ${reviewFirst ? `<p class="hint">${esc(t("reviewFirstHint"))}</p>` : ""}`;
+  }
+
   function bindHome() {
     root.querySelectorAll(".choices").forEach((row) => {
       row.querySelectorAll(".choice").forEach((b) => {
@@ -1065,6 +1083,7 @@
       if (!ciAnswers.yesterday || !ciAnswers.old) { document.getElementById("ci_note").textContent = t("ciPick"); return; }
       try {
         const r = await api("POST", "/api/checkin", ciAnswers);
+        todayVersion += 1;
         today.checkin_needed = false;
         homeNote = r.review_first ? t("reviewFirst") : "";
         renderHome();
@@ -1076,7 +1095,23 @@
   }
 
   async function loadToday() {
+    todayVersion += 1;
     try { today = await api("GET", "/api/today"); } catch (e) { today = null; }
+  }
+
+  // Loads a fresh daily plan and redraws only its cards, so settings being edited on the home screen stay.
+  // If the server does not answer, the previous plan stays.
+  async function refreshToday() {
+    const version = ++todayVersion;
+    try { await lastSave; } catch (e) { /* saveStep reports it */ }
+    let fresh;
+    try { fresh = await api("GET", "/api/today"); } catch (e) { return; }
+    if (version !== todayVersion) return;
+    today = fresh;
+    const box = document.getElementById("daily");
+    if (!box) return; // the person has already opened another screen
+    box.innerHTML = dailyCards();
+    bindHome();
   }
 
   async function openReview(page, kind) {

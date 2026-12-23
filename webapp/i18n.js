@@ -327,8 +327,8 @@ Object.assign(window.I18N.ru, { pickAyahSurah: "Аяты этой суры (на
 Object.assign(window.I18N.kk, { pickAyahSurah: "Осы сүренің аяттары (өту үшін басыңыз):" });
 Object.assign(window.I18N.ru, { learnSurah: "Учить эту суру" });
 Object.assign(window.I18N.kk, { learnSurah: "Осы сүрені жаттау" });
-Object.assign(window.I18N.ru, { hint2s: "Подсказка на 2 секунды (осталось {k})" });
-Object.assign(window.I18N.kk, { hint2s: "2 секундтық көмек (қалды: {k})" });
+Object.assign(window.I18N.ru, { hintFor: "Подсказка на {s} секунды (осталось {k})" });
+Object.assign(window.I18N.kk, { hintFor: "{s} секундтық көмек (қалды: {k})" });
 Object.assign(window.I18N.ru, { surahBaqarah: "Сура аль-Бакара", surahsJuz30: "Суры 30-го джуза" });
 Object.assign(window.I18N.kk, { surahBaqarah: "Бақара сүресі", surahsJuz30: "30-пара сүрелері" });
 Object.assign(window.I18N.ru, { waking: "Сервер просыпается после перерыва, это может занять до минуты…" });
