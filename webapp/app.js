@@ -862,7 +862,7 @@
       }
     } else if (step.kind === "listen") {
       const playing = playback && playback.lesson;
-      actions = `<p class="counter">${esc(t("listenedCount", { k: lesson.heard || 0, n }))}</p>
+      actions = `${reciterSwitch()}<p class="counter">${esc(t("listenedCount", { k: lesson.heard || 0, n }))}</p>
         <button id="play">${esc(playing ? t("pause") : lesson.paused ? t("resume") : t("play") + " ×" + n)}</button>`;
       if (lesson.listened) actions += `<button id="next">${esc(t("next"))}</button>`;
     }
@@ -915,6 +915,7 @@
     });
     // Pause keeps the place (which repetition and where in the ayah); pressing again goes on from there.
     on("play", () => (playback ? pauseLesson() : playLesson(step)));
+    root.querySelectorAll("[data-reciter]").forEach((b) => { b.onclick = () => setLessonReciter(b.dataset.reciter, step); });
     on("heard_test", () => {
       if (playback) { playback = null; audio.pause(); }
       lesson.heard = Math.min(n, (lesson.heard || 0) + 1);
@@ -924,6 +925,29 @@
     });
     root.querySelectorAll(".ayahbtn").forEach((b) => {
       b.onclick = () => { const i = window.Method.firstStepOf(lesson.steps, b.dataset.key); if (i >= 0) goTo(i); };
+    });
+  }
+
+  // Whom to listen to: chosen right on the listening step (and in settings).
+  function reciterSwitch() {
+    const current = Q.RECITERS[profile.reciter] ? profile.reciter : "ayyub";
+    return `<div class="reciters" role="group" aria-label="${esc(t("reciter"))}">${Object.entries(Q.RECITERS)
+      .map(([id, r]) => `<button class="choice ${id === current ? "on" : ""}" data-reciter="${id}" aria-pressed="${id === current}">${esc(r.name[lang])}</button>`).join("")}</div>`;
+  }
+
+  // Keeps the repetition count; the current ayah starts again in the new voice.
+  function setLessonReciter(id, step) {
+    if (id === profile.reciter) return;
+    const wasPlaying = !!playback;
+    if (wasPlaying) lesson.paused = { i: playback.pos(), time: 0 };
+    else if (lesson.paused) lesson.paused.time = 0;
+    playback = null;
+    audio.pause();
+    profile.reciter = id;
+    if (wasPlaying) playLesson(step); else renderLesson();
+    api("PATCH", "/api/me", { reciter: id }).catch(() => {
+      const el = document.getElementById("status");
+      if (el) el.textContent = t("saveError");
     });
   }
 
@@ -996,7 +1020,8 @@
     const resume = lesson.paused;
     lesson.paused = null;
     let i = resume ? resume.i : 0;
-    playback = { lesson: true, pos: () => i };
+    const mine = { lesson: true, pos: () => i };
+    playback = mine;
     const status = () => {
       const el = document.getElementById("status");
       if (el) el.textContent = t("playing", { i: Math.floor(i / step.keys.length) + 1, n: step.count });
@@ -1017,13 +1042,16 @@
       const src = Q.audioUrl(queue[i], profile.reciter);
       if (resume && i === resume.i && resume.time) {
         // Same ayah as before the pause: keep the loaded audio and its position.
-        if (!audio.src || !audio.src.endsWith(src.split("/").pop())) audio.src = src;
+        if (!audio.src || audio.src !== src) audio.src = src;
         try { audio.currentTime = resume.time; } catch (e) { /* not seekable yet */ }
       } else audio.src = src;
       status();
       audio.play().catch(onError);
     };
-    const onError = () => { playback = null; lesson.listened = true; renderLesson(t("error")); };
+    const onError = () => {
+      if (playback !== mine) return; // paused or switched to another reciter while loading: not a failure
+      playback = null; lesson.listened = true; renderLesson(t("error"));
+    };
     audio.onended = () => { i += 1; playNext(); };
     audio.onerror = onError;
     renderLesson();

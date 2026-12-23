@@ -1,7 +1,7 @@
 // Quran text, page layout, splitting of long ayahs and audio URLs.
 // Works in the browser (window.Quran) and in Node for tests (module.exports).
 (function (root) {
-  // Test scope: al-Baqarah (learned page by page) and surahs 78–114 (learned surah by surah), one reciter.
+  // Test scope: al-Baqarah (learned page by page) and surahs 78–114 (learned surah by surah), reciters in RECITERS.
   const SURAHS = { 2: { firstPage: 2, lastPage: 49, ayahs: 286, name: { ru: "аль-Бакара", kk: "әл-Бақара" } } };
   // [number, ayahs, first mushaf page, Russian name, Kazakh name]
   const SHORT = [
@@ -26,6 +26,7 @@
   const surahOfUnit = (id) => id - SURAH_UNIT;
   const RECITERS = {
     ayyub: { folder: "Muhammad_Ayyoub_128kbps", name: { ru: "Мухаммад Аюб", kk: "Мұхаммад Аюб" } },
+    muaiqly: { folder: "MaherAlMuaiqly128kbps", name: { ru: "Махир аль-Муайкли", kk: "Маһир әл-Муайқли" } },
   };
   const API = "https://api.quran.com/api/v4";
   const AUDIO = "https://everyayah.com/data";

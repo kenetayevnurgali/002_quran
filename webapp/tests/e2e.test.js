@@ -391,3 +391,29 @@ test("reciting the whole page: a hint stays for 4 seconds (2 in the other steps)
   await new Promise((r) => setTimeout(r, 700));
   assert.ok(win.document.querySelector(".hidden-text"), "hidden after 4 s");
 });
+
+test("listening step: choose the reciter on the spot; the count is kept and the choice is saved", async () => {
+  win.document.querySelector("[data-back]").click(); await tick(); await tick();
+  await click("mypages");
+  win.document.querySelector('.mypages [data-p="11"]').click(); await tick();
+  await click("pg_learn");
+  while ($("count")) await click("count");
+  await click("next"); // listen to the page: 2 ayahs × 2
+  const chip = (id) => win.document.querySelector(`[data-reciter="${id}"]`);
+  assert.strictEqual(chip("ayyub").getAttribute("aria-pressed"), "true");
+  assert.match(chip("muaiqly").textContent, /Махир аль-Муайкли/);
+  const n0 = played.length;
+  $("play").click(); // first ayah in Ayyub's voice, switched at once while it plays
+  chip("muaiqly").click();
+  assert.match($("play").textContent, /Пауза/, "goes on playing");
+  for (let k = 0; k < 30 && !$("next"); k++) await tick();
+  const urls = played.slice(n0);
+  assert.match(urls[0], /Muhammad_Ayyoub_128kbps\/002049/);
+  assert.match(urls[1], /MaherAlMuaiqly128kbps\/002049/, "the same ayah again in the new voice");
+  assert.ok(urls.slice(1).every((u) => u.includes("MaherAlMuaiqly128kbps")));
+  assert.strictEqual(urls.length, 5, "the repetition count is kept");
+  assert.strictEqual(server.profile.reciter, "muaiqly", "saved in the profile");
+  chip("ayyub").click(); await tick();
+  assert.strictEqual(server.profile.reciter, "ayyub");
+  assert.ok($("next"), "switching after listening does not undo the step");
+});
