@@ -12,6 +12,8 @@ const page8 = { verses: [
 ]};
 
 const calls = [];
+const ranges = []; // byte ranges asked from the whole-surah files
+let audioSiteDown = false;
 let slowServer = null; // a promise: the server answers nothing until it resolves
 let server = { profile: { id: 1, first_name: "Нургали", language: "ru", reciter: "ayyub", repeats: 2, start_page: null,
   old_pages_per_day: 2, remind_hour: 20, tz_offset_minutes: 300, reminders_on: true }, progress: [], reviews: [], checkins: [] };
@@ -29,6 +31,11 @@ async function fakeFetch(url, opts = {}) {
   if (slowServer) await slowServer;
   const ok = (j) => ({ ok: true, status: 200, json: async () => j, text: async () => JSON.stringify(j) });
   if (url.includes("api.quran.com")) return ok(page8);
+  if (url.includes("cdn.mp3quran.net")) {
+    if (audioSiteDown) throw new Error("network");
+    ranges.push(opts.headers.Range);
+    return { ok: true, status: 206, arrayBuffer: async () => new win.ArrayBuffer(8) };
+  }
   if (url.endsWith("/api/auth")) return ok(server.profile);
   if (url.endsWith("/api/progress") && method === "GET") return ok(server.progress);
   if (url.endsWith("/api/me") && method === "PATCH") { Object.assign(server.profile, body); return ok(server.profile); }
@@ -58,12 +65,15 @@ async function fakeFetch(url, opts = {}) {
 const dom = new JSDOM(src("index.html").replace(/<script[^>]*src="[^"]*"><\/script>/g, "").replace(/<link[^>]*>/g, ""), { runScripts: "outside-only", url: "https://app.test/" });
 const win = dom.window;
 win.fetch = fakeFetch;
+let blobs = 0;
+win.URL.createObjectURL = () => "blob:" + ++blobs;
+win.URL.revokeObjectURL = () => {};
 win.APP_CONFIG = { API_URL: "https://api.test" };
 const played = [];
 win.Audio = class { play() { played.push(this.src); setTimeout(() => this.onended && this.onended(), 0); return Promise.resolve(); } pause() {} };
 win.Telegram = { WebApp: { initData: "x", initDataUnsafe: { user: { language_code: "ru" } }, ready() {}, expand() {},
   BackButton: { show() {}, hide() {}, onClick() {} }, HapticFeedback: { impactOccurred() {}, notificationOccurred() {} } } };
-for (const f of ["i18n.js", "quran.js", "method.js", "app.js"]) win.eval(src(f));
+for (const f of ["i18n.js", "maher-slow.js", "quran.js", "method.js", "app.js"]) win.eval(src(f));
 
 const tick = () => new Promise((r) => setTimeout(r, 5));
 const $ = (id) => win.document.getElementById(id);
@@ -400,6 +410,7 @@ test("listening step: choose the reciter on the spot; the count is kept and the 
   while ($("count")) await click("count");
   await click("next"); // listen to the page: 2 ayahs × 2
   const chip = (id) => win.document.querySelector(`[data-reciter="${id}"]`);
+  const heard = (from) => played.slice(from).filter((u) => !u.startsWith("data:")); // without the silent unlock
   assert.strictEqual(chip("ayyub").getAttribute("aria-pressed"), "true");
   assert.match(chip("muaiqly").textContent, /Махир аль-Муайкли/);
   const n0 = played.length;
@@ -407,13 +418,35 @@ test("listening step: choose the reciter on the spot; the count is kept and the 
   chip("muaiqly").click();
   assert.match($("play").textContent, /Пауза/, "goes on playing");
   for (let k = 0; k < 30 && !$("next"); k++) await tick();
-  const urls = played.slice(n0);
+  assert.ok($("next"), "listening finished");
+  const urls = heard(n0);
   assert.match(urls[0], /Muhammad_Ayyoub_128kbps\/002049/);
-  assert.match(urls[1], /MaherAlMuaiqly128kbps\/002049/, "the same ayah again in the new voice");
-  assert.ok(urls.slice(1).every((u) => u.includes("MaherAlMuaiqly128kbps")));
   assert.strictEqual(urls.length, 5, "the repetition count is kept");
+  assert.ok(urls.slice(1).every((u) => u.startsWith("blob:")), "Maher: pieces of the slow recording");
+  assert.deepStrictEqual([urls[3], urls[4]], [urls[1], urls[2]], "2:49, 2:50, 2:49, 2:50");
+  const want = ["2:49", "2:50"].map((k) => { const c = win.Quran.audioClip(k, "muaiqly"); return `bytes=${c.from}-${c.to}`; });
+  assert.deepStrictEqual(ranges, want, "each ayah is downloaded once, and only its own bytes");
   assert.strictEqual(server.profile.reciter, "muaiqly", "saved in the profile");
-  chip("ayyub").click(); await tick();
+});
+
+test("slow recording: pausing while it loads keeps the place; if its site is down, the ready file plays", async () => {
+  audioSiteDown = true;
+  await click("next"); // half 1: read
+  while ($("count")) await click("count");
+  await click("next"); // half 1: listen to 2:49, already in memory
+  const step = win.document.querySelector(".instruction").textContent;
+  assert.match(step, /1-ю половину/);
+  win.document.querySelector('.ayahbtn[data-key="2:50"]').click(); await tick();
+  while ($("count")) await click("count");
+  await click("next"); // listen to 2:50
+  $("play").click(); $("play").click(); await tick();
+  assert.match($("play").textContent, /Продолжить|Слушать/);
+  assert.ok(!$("next"), "a pause does not finish the step");
+  $("play").click();
+  for (let k = 0; k < 30 && !$("next"); k++) await tick();
+  assert.ok($("next"));
+  audioSiteDown = false;
+  win.document.querySelector('[data-reciter="ayyub"]').click(); await tick();
   assert.strictEqual(server.profile.reciter, "ayyub");
   assert.ok($("next"), "switching after listening does not undo the step");
 });

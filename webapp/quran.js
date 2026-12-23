@@ -24,9 +24,11 @@
   const SURAH_UNIT = 1000;
   const isSurahUnit = (id) => id > SURAH_UNIT;
   const surahOfUnit = (id) => id - SURAH_UNIT;
+  const SLOW = typeof require === "function" ? require("./maher-slow.js") : root.MaherSlow;
+  // clips: ayahs are cut out of whole-surah files (audioClip); folder: a ready file per ayah (audioUrl), also the fallback.
   const RECITERS = {
     ayyub: { folder: "Muhammad_Ayyoub_128kbps", name: { ru: "Мухаммад Аюб", kk: "Мұхаммад Аюб" } },
-    muaiqly: { folder: "MaherAlMuaiqly128kbps", name: { ru: "Махир аль-Муайкли", kk: "Маһир әл-Муайқли" } },
+    muaiqly: { folder: "MaherAlMuaiqly128kbps", clips: SLOW, name: { ru: "Махир аль-Муайкли", kk: "Маһир әл-Муайқли" } },
   };
   const API = "https://api.quran.com/api/v4";
   const AUDIO = "https://everyayah.com/data";
@@ -42,6 +44,17 @@
     let [s, a] = verseKey.split(":").map(Number);
     if (a === 0) [s, a] = [1, 1]; // basmala: the reciter's al-Fatiha 1:1 (everyayah has no separate file per surah)
     return `${AUDIO}/${r.folder}/${pad3(s)}${pad3(a)}.mp3`;
+  }
+
+  // The piece of a whole-surah file that holds one ayah: { url, from, to } (bytes, inclusive), or null when the
+  // reciter has a file per ayah. The basmala ("S:0") is the one recited at the start of that surah.
+  function audioClip(verseKey, reciter) {
+    const c = RECITERS[reciter] && RECITERS[reciter].clips;
+    const [s, a] = verseKey.split(":").map(Number);
+    const cut = c && c.surahs[s];
+    if (!cut || cut[2 + 2 * a] === undefined) return null;
+    const at = (ms) => cut[0] + ms * c.bytesPerMs;
+    return { url: `${c.base}${pad3(s)}.mp3`, from: at(cut[1 + 2 * a]), to: at(cut[2 + 2 * a]) - 1 };
   }
 
   // API verse -> { key, number, plain, words: [{text, line, end}] }
@@ -183,7 +196,7 @@
     return p.then(withBasmala);
   }
 
-  const api = { BASMALA, isBasmala, withBasmala, SURAHS, SURAH_UNIT, isSurahUnit, surahOfUnit, fetchSurah, fetchUnit, RECITERS, STOP_MARKS, audioUrl, normalizeVerse, pageLines, splitVerse, partText, fetchPage };
+  const api = { BASMALA, isBasmala, withBasmala, SURAHS, SURAH_UNIT, isSurahUnit, surahOfUnit, fetchSurah, fetchUnit, RECITERS, STOP_MARKS, audioUrl, audioClip, normalizeVerse, pageLines, splitVerse, partText, fetchPage };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Quran = api;
 })(typeof window !== "undefined" ? window : globalThis);
