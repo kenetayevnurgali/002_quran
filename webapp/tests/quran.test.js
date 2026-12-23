@@ -9,6 +9,11 @@ test("audio url for Muhammad Ayyub", () => {
   assert.strictEqual(Q.audioUrl("2:1", "unknown"), "https://everyayah.com/data/Muhammad_Ayyoub_128kbps/002001.mp3");
 });
 
+test("audio url for Maher al-Muaiqly, basmala included", () => {
+  assert.strictEqual(Q.audioUrl("2:255", "muaiqly"), "https://everyayah.com/data/MaherAlMuaiqly128kbps/002255.mp3");
+  assert.strictEqual(Q.audioUrl("114:0", "muaiqly"), "https://everyayah.com/data/MaherAlMuaiqly128kbps/001001.mp3");
+});
+
 test("short ayah stays whole", () => {
   const v = { key: "2:1", words: [w("الٓمٓ", 2), w("١", 2, true)] };
   const parts = Q.splitVerse(v);
