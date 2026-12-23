@@ -412,6 +412,25 @@ Object.assign(window.I18N.kk, {
   resetAllYes: "Иә, бәрін өшіру",
   resetAllDone: "Бүкіл прогресс өшірілді. Өшірілді: бет пен сүре — {pages}, қайталау — {reviews}, күн сұрағына жауап — {checkins}.",
 });
+// Reset one chosen page or surah (owner, home screen).
+Object.assign(window.I18N.ru, {
+  resetProgress: "Сбросить прогресс",
+  resetOnePick: "Или только одну страницу",
+  resetOneHint: "Нажмите на страницу или суру, которую нужно начать с первого шага.",
+  resetOneEmpty: "Начатых страниц пока нет.",
+  resetOneAsk: "Сбросить «{name}»? Отметка и пройденные шаги урока удалятся, урок начнётся с первого шага. Остальные страницы не изменятся.",
+  resetOneYes: "Да, сбросить",
+  resetOneDone: "Сброшено: {name}. Урок начнётся с первого шага.",
+});
+Object.assign(window.I18N.kk, {
+  resetProgress: "Прогресті өшіру",
+  resetOnePick: "Немесе тек бір бетті",
+  resetOneHint: "Бірінші қадамнан бастау керек бетті немесе сүрені басыңыз.",
+  resetOneEmpty: "Басталған бет әлі жоқ.",
+  resetOneAsk: "«{name}» прогресі өшірілсін бе? Белгі мен сабақтың өткен қадамдары өшеді, сабақ бірінші қадамнан басталады. Басқа беттер өзгермейді.",
+  resetOneYes: "Иә, өшіру",
+  resetOneDone: "Өшірілді: {name}. Сабақ бірінші қадамнан басталады.",
+});
 // Reading screen: page arrows show the page number (the shared "next" label reads "Готово" in lessons).
 Object.assign(window.I18N.ru, { pagePrev: "‹ Стр. {n}", pageNext: "Стр. {n} ›" });
 Object.assign(window.I18N.kk, { pagePrev: "‹ {n}-бет", pageNext: "{n}-бет ›" });

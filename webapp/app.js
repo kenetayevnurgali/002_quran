@@ -72,7 +72,7 @@
       <button id="surahs" class="secondary">${esc(t("surahsJuz30"))}</button>
       <button id="mypages" class="secondary">${esc(t("myPages"))}</button>
       ${profile.is_admin ? `<button id="students" class="secondary">${esc(t("students"))}</button>` : ""}
-      ${profile.is_admin ? `<div class="actions" id="reset_all_box"><button id="reset_all" class="secondary danger">${esc(t("resetAll"))}</button></div>` : ""}
+      ${profile.is_admin ? `<button id="reset" class="secondary danger">${esc(t("resetProgress"))}</button>` : ""}
       <section class="card">
         <h2>${esc(t("settings"))}</h2>
         <label>${esc(t("reciter"))}<select id="reciter">${reciterOptions}</select></label>
@@ -100,24 +100,8 @@
     bindHome();
     document.getElementById("theme").onchange = (e) => { theme = e.target.value; localStorage.setItem("theme", theme); applyTheme(); };
     document.getElementById("save").onclick = save;
-    // Owner only: fresh start, forgets all own progress and history (asks first).
-    const resetBtn = document.getElementById("reset_all");
-    if (resetBtn) resetBtn.onclick = () => {
-      const box = document.getElementById("reset_all_box");
-      box.innerHTML = `<p class="confirm">${esc(t("resetAllAsk"))}</p>
-        <button id="reset_all_yes" class="danger">${esc(t("resetAllYes"))}</button>
-        <button id="reset_all_no" class="secondary">${esc(t("cancel"))}</button>`;
-      document.getElementById("reset_all_no").onclick = () => renderHome();
-      document.getElementById("reset_all_yes").onclick = async () => {
-        try {
-          const r = await api("DELETE", "/api/progress");
-          progress = await api("GET", "/api/progress");
-          await loadToday();
-          homeNote = t("resetAllDone", { pages: r.pages || 0, reviews: r.reviews || 0, checkins: r.checkins || 0 });
-          renderHome();
-        } catch (e) { renderHome(t("error")); }
-      };
-    };
+    const resetBtn = document.getElementById("reset");
+    if (resetBtn) resetBtn.onclick = () => renderReset();
     document.getElementById("read").onclick = () => openPage(currentLessonPage() || clampPage(profile.start_page));
     const lb = document.getElementById("lesson");
     if (lb) lb.onclick = () => openLesson(currentLessonPage());
@@ -127,6 +111,57 @@
     if (sc) sc.onclick = () => openLesson(parseInt(sc.dataset.unit, 10));
     const sb = document.getElementById("students");
     if (sb) sb.onclick = () => openStudents();
+  }
+
+  // ---------- Reset progress (owner only): everything, or one started page or surah ----------
+  function renderReset(note) {
+    stopAudio();
+    view.name = "reset";
+    tg.BackButton && tg.BackButton.show();
+    const stateText = (p) => p.status !== "learned" ? t("stLearning", { step: p.step + 1 }) : p.known_before ? t("stKnown") : t("stLearned");
+    // Pages being learned come first: these are the ones usually reset.
+    const units = progress.slice().sort((a, b) => (a.status === "learned") - (b.status === "learned") || a.page - b.page);
+    root.innerHTML = `${backBar()}
+      <h1>${esc(t("resetProgress"))}</h1>
+      <button id="reset_all" class="secondary danger">${esc(t("resetAll"))}</button>
+      <h2 class="reset-one">${esc(t("resetOnePick"))}</h2>
+      <p class="hint">${esc(t(units.length ? "resetOneHint" : "resetOneEmpty"))}</p>
+      <div class="surahlist">${units.map((p) => `<button class="surahrow ${p.status === "learned" ? "learned" : "learning"}" data-reset="${p.page}">
+        <span>${esc(unitTitle(p.page))}</span><span class="muted">${esc(stateText(p))}</span></button>`).join("")}</div>
+      <p class="muted" id="note">${note ? esc(note) : ""}</p>`;
+    document.getElementById("reset_all").onclick = () => confirmReset(t("resetAllAsk"), t("resetAllYes"), async () => {
+      const r = await api("DELETE", "/api/progress");
+      progress = [];
+      return t("resetAllDone", { pages: r.pages || 0, reviews: r.reviews || 0, checkins: r.checkins || 0 });
+    });
+    root.querySelectorAll("[data-reset]").forEach((b) => {
+      const unit = parseInt(b.dataset.reset, 10);
+      // The page's mark and lesson steps go, so its lesson begins from step 1. Its review history stays.
+      b.onclick = () => confirmReset(t("resetOneAsk", { name: unitTitle(unit) }), t("resetOneYes"), async () => {
+        await api("DELETE", "/api/progress/" + unit);
+        progress = progress.filter((p) => p.page !== unit);
+        return t("resetOneDone", { name: unitTitle(unit) });
+      });
+    });
+  }
+
+  // Asks on its own screen; `run` does the reset and returns the message for the home screen.
+  function confirmReset(question, yes, run) {
+    root.innerHTML = `${backBar()}
+      <p class="confirm">${esc(question)}</p>
+      <div class="actions">
+        <button id="reset_yes" class="danger">${esc(yes)}</button>
+        <button id="reset_no" class="secondary">${esc(t("cancel"))}</button>
+      </div>`;
+    try { window.scrollTo(0, 0); } catch (e) { /* not in tests */ }
+    document.getElementById("reset_no").onclick = () => renderReset();
+    document.getElementById("reset_yes").onclick = async (e) => {
+      e.target.disabled = true;
+      // A lesson step still being saved must land first, or it would bring the page back after the reset.
+      try { await lastSave; } catch (err) { /* saveStep reports it */ }
+      try { homeNote = await run(); } catch (err) { renderReset(t("error")); return; }
+      await goHome();
+    };
   }
 
   // ---------- Back navigation ----------
