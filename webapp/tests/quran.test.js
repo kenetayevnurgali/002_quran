@@ -104,3 +104,17 @@ test("basmala before ayah 1 of a surah (not al-Fatiha, not at-Tawba), on the lin
   assert.deepStrictEqual(Q.withBasmala(out).map((x) => x.key), ["2:0", "2:1", "2:2"], "no double basmala");
   assert.strictEqual(Q.audioUrl("114:0", "ayyub"), "https://everyayah.com/data/Muhammad_Ayyoub_128kbps/001001.mp3");
 });
+
+test("Maher's slow recording: every ayah in scope has its own piece, in order, without overlaps", () => {
+  assert.strictEqual(Q.audioClip("2:255", "ayyub"), null);
+  assert.strictEqual(Q.audioClip("2:287", "muaiqly"), null);
+  assert.match(Q.audioClip("2:255", "muaiqly").url, /\/r3\/002\.mp3$/);
+  for (const [s, { ayahs }] of Object.entries(Q.SURAHS)) {
+    let end = 0;
+    for (let a = 0; a <= ayahs; a++) { // 0 is the basmala
+      const c = Q.audioClip(`${s}:${a}`, "muaiqly");
+      assert.ok(c && Number.isInteger(c.from) && c.from >= end && c.to - c.from > 12000, `${s}:${a}`);
+      end = c.to;
+    }
+  }
+});

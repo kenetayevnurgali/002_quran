@@ -657,10 +657,74 @@
     if (statusText) document.getElementById("status").textContent = statusText;
   }
 
+  // ---------- Audio of one ayah ----------
+  // A reciter with whole-surah files: only the ayah's bytes are downloaded and played as a small file of their own,
+  // so an ayah starts and ends exactly in the pauses. Kept in memory, because every ayah is heard many times.
+  const CLIP_CACHE = 80;
+  const clips = new Map(); // "reciter|key" -> { url } or { promise }
+  const SILENCE = "data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==";
+
+  // The ayah's audio address if it can play right now, otherwise null (then use loadClip).
+  function readySrc(key) {
+    if (!Q.audioClip(key, profile.reciter)) return Q.audioUrl(key, profile.reciter);
+    const c = clips.get(profile.reciter + "|" + key);
+    return (c && c.url) || null;
+  }
+
+  function loadClip(key) {
+    const reciter = profile.reciter;
+    const id = reciter + "|" + key;
+    const clip = Q.audioClip(key, reciter);
+    if (!clip) return Promise.resolve(Q.audioUrl(key, reciter));
+    const had = clips.get(id);
+    if (had) {
+      clips.delete(id); clips.set(id, had); // most recently used goes last
+      return had.url ? Promise.resolve(had.url) : had.promise;
+    }
+    const promise = fetch(clip.url, { headers: { Range: `bytes=${clip.from}-${clip.to}` } })
+      .then((r) => {
+        if (r.status !== 206) throw new Error("no byte ranges: " + r.status); // never the whole surah
+        return r.arrayBuffer();
+      })
+      .then((data) => {
+        const url = URL.createObjectURL(new Blob([data], { type: "audio/mpeg" }));
+        clips.set(id, { url });
+        for (const [k, c] of clips) {
+          if (clips.size <= CLIP_CACHE) break;
+          if (!c.url || c.url === audio.src || k === id) continue;
+          URL.revokeObjectURL(c.url);
+          clips.delete(k);
+        }
+        return url;
+      })
+      // The site did not answer: the same reciter's ready file for this ayah.
+      .catch(() => { clips.delete(id); return Q.audioUrl(key, reciter); });
+    clips.set(id, { promise });
+    return promise;
+  }
+
+  // iPhones allow sound only from a tap: playing silence in the tap keeps the right to play the ayah once it is loaded.
+  function unlockAudio() {
+    audio.onended = null;
+    audio.onerror = null;
+    audio.src = SILENCE;
+    const p = audio.play();
+    if (p) p.catch(() => {});
+  }
+
   // Plays the whole ayah n times in a row (audio is never cut into parts).
   function playRepeated(key, n) {
-    playback = { key, i: 1, n };
-    audio.src = Q.audioUrl(key, profile.reciter);
+    const mine = { key, i: 1, n };
+    playback = mine;
+    const src = readySrc(key);
+    if (src) return startRepeated(src, n);
+    unlockAudio();
+    loadClip(key).then((url) => { if (playback === mine) startRepeated(url, n); });
+    refreshPanel();
+  }
+
+  function startRepeated(src, n) {
+    audio.src = src;
     audio.onended = () => {
       if (!playback) return;
       if (playback.i >= playback.n) {
@@ -681,9 +745,10 @@
 
   function pauseLesson() {
     const pos = playback && playback.pos ? playback.pos() : 0;
+    const loading = !!(playback && playback.loading);
     playback = null;
     audio.pause();
-    lesson.paused = { i: pos, time: audio.currentTime || 0 };
+    lesson.paused = { i: pos, time: loading ? 0 : audio.currentTime || 0 };
     renderLesson();
   }
 
@@ -892,6 +957,7 @@
     const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
     on("pg_prev", () => openPage(pg - 1));
     on("pg_next", () => openPage(pg + 1));
+    if (step.kind === "listen" && !lesson.listened) loadClip(step.keys[0]); // ready before "Слушать" is pressed
     on("count", () => { lesson.count += 1; tg.HapticFeedback && tg.HapticFeedback.impactOccurred("light"); renderLesson(); });
     on("next", () => advance());
     // A hint, not reading: the text shows for a few seconds (hintSeconds), then hides again (can be pressed again).
@@ -1039,21 +1105,30 @@
         renderLesson(t("done", { n: step.count }));
         return;
       }
-      const src = Q.audioUrl(queue[i], profile.reciter);
+      status();
+      const src = readySrc(queue[i]);
+      if (src) return start(src);
+      mine.loading = true;
+      unlockAudio();
+      const at = i;
+      loadClip(queue[i]).then((url) => { if (playback === mine && i === at) start(url); });
+    };
+    const start = (src) => {
+      mine.loading = false;
+      audio.onended = () => { i += 1; playNext(); };
+      audio.onerror = onError;
       if (resume && i === resume.i && resume.time) {
         // Same ayah as before the pause: keep the loaded audio and its position.
         if (!audio.src || audio.src !== src) audio.src = src;
         try { audio.currentTime = resume.time; } catch (e) { /* not seekable yet */ }
       } else audio.src = src;
-      status();
       audio.play().catch(onError);
+      if (i + 1 < queue.length) loadClip(queue[i + 1]); // the next ayah starts without a wait
     };
     const onError = () => {
       if (playback !== mine) return; // paused or switched to another reciter while loading: not a failure
       playback = null; lesson.listened = true; renderLesson(t("error"));
     };
-    audio.onended = () => { i += 1; playNext(); };
-    audio.onerror = onError;
     renderLesson();
     playNext();
   }
