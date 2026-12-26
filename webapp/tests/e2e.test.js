@@ -14,6 +14,7 @@ const page8 = { verses: [
 const calls = [];
 const ranges = []; // byte ranges asked from the whole-surah files
 let audioSiteDown = false;
+let offline = false; // every request fails
 let slowServer = null; // a promise: the server answers nothing until it resolves
 let server = { profile: { id: 1, first_name: "Нургали", language: "ru", reciter: "ayyub", repeats: 2, start_page: null,
   old_pages_per_day: 2, remind_hour: 20, tz_offset_minutes: 300, reminders_on: true }, progress: [], reviews: [], checkins: [] };
@@ -29,6 +30,7 @@ async function fakeFetch(url, opts = {}) {
   calls.push(method + " " + url.replace("https://api.test", ""));
   const body = opts.body ? JSON.parse(opts.body) : null;
   if (slowServer) await slowServer;
+  if (offline) throw new Error("Failed to fetch");
   const ok = (j) => ({ ok: true, status: 200, json: async () => j, text: async () => JSON.stringify(j) });
   if (url.includes("api.quran.com")) return ok(page8);
   if (url.includes("cdn.mp3quran.net")) {
@@ -159,6 +161,38 @@ test("check-in before the lesson, then review an old page", async () => {
   await click("rate_errors");
   assert.deepStrictEqual(server.reviews[0], { page: 2, rating: "errors", repeats: 2 });
   assert.match(pageBtn().textContent, /✓/);
+});
+
+test("rating a review: home opens at once with a silent server; without a connection the rating is kept and sent later", async () => {
+  const pageBtn = () => win.document.querySelector('.pagebtn[data-page="2"]');
+  const repeatPage = async () => {
+    pageBtn().click(); await tick(); await tick();
+    await click("rv_count"); await click("rv_count");
+  };
+  for (const rating of ["easy", "errors", "forgot"]) {
+    server.reviews = [];
+    await repeatPage();
+    let wake;
+    slowServer = new Promise((r) => { wake = r; });
+    $("rate_" + rating).click();
+    assert.ok($("mypages"), rating + ": home without waiting for the server");
+    assert.match(pageBtn().textContent, /✓/);
+    slowServer = null; wake(); await tick(); await tick();
+    assert.deepStrictEqual(server.reviews, [{ page: 2, rating, repeats: 2 }]);
+    assert.ok(!$("rv_unsaved"));
+  }
+  server.reviews = [];
+  await repeatPage();
+  offline = true;
+  await click("rate_errors"); await tick();
+  assert.ok($("rv_unsaved"), "says that the rating is not sent yet");
+  assert.match(pageBtn().textContent, /✓/);
+  assert.strictEqual(server.reviews.length, 0);
+  offline = false;
+  await click("mypages");
+  win.document.querySelector("[data-back]").click(); await tick(); await tick();
+  assert.deepStrictEqual(server.reviews, [{ page: 2, rating: "errors", repeats: 2 }], "sent once when home opens again");
+  assert.ok(!$("rv_unsaved"));
 });
 
 test("my pages: fix the known pages, mark and unmark a page, go back, change text size", async () => {
