@@ -27,16 +27,25 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const clampPage = (p) => Math.min(SURAH.lastPage, Math.max(SURAH.firstPage, p || SURAH.firstPage));
 
+  // A request on a dead phone connection may never finish by itself, so it is cut off.
+  // The limit is longer than the free server's wake-up time (up to a minute).
+  const API_TIMEOUT_MS = 70000;
+
   async function api(method, path, body) {
     let res;
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), API_TIMEOUT_MS);
     try {
       res = await fetch(window.APP_CONFIG.API_URL + path, {
         method,
         headers: { "Authorization": "tma " + tg.initData, "Content-Type": "application/json" },
         body: body ? JSON.stringify(body) : undefined,
+        signal: abort.signal,
       });
     } catch (e) {
       throw new Error("network: " + window.APP_CONFIG.API_URL + " (" + e.message + ")");
+    } finally {
+      clearTimeout(timer);
     }
     if (!res.ok) throw new Error(method + " " + path + " → " + res.status + " " + (await res.text()).slice(0, 200));
     return res.json();
@@ -1161,6 +1170,7 @@
     return `
       <section class="card">
         <h2>${esc(t("todayReview"))}</h2>
+        ${reviewsUnsaved && pendingReviews().length ? `<p class="hint" id="rv_unsaved">${esc(t("reviewUnsaved"))}</p>` : ""}
         ${today.review_done ? `<p class="principle">${esc(t("reviewDone"))}</p>` : ""}
         ${list(today.fresh, t("fresh"))}
         ${list(today.old, t("old"))}
@@ -1197,9 +1207,65 @@
     });
   }
 
+  // Ratings not yet confirmed by the server. They are kept on the device, so a slow server,
+  // a lost connection or closing the app does not lose them.
+  let sendingReviews = null; // the running send, if any
+  let reviewsUnsaved = false; // the last send failed: say so on the home screen
+  const pendingKey = () => "pendingReviews:" + profile.id;
+
+  function pendingReviews() {
+    let list = [];
+    try { list = JSON.parse(localStorage.getItem(pendingKey()) || "[]"); } catch (e) { /* broken value: start over */ }
+    // The server counts a review for the day it arrives, so yesterday's rating must not close today's plan.
+    return list.filter((r) => r.day === new Date().toDateString());
+  }
+
+  function setPendingReviews(list) {
+    localStorage.setItem(pendingKey(), JSON.stringify(list));
+  }
+
+  function sendReviews() {
+    if (!sendingReviews) sendingReviews = sendPending().finally(() => { sendingReviews = null; });
+    return sendingReviews;
+  }
+
+  async function sendPending() {
+    for (let list = pendingReviews(); list.length; list = pendingReviews()) {
+      const r = list[0];
+      try {
+        await api("POST", "/api/review/" + r.page, { rating: r.rating, repeats: r.repeats });
+      } catch (e) {
+        // 404: the page's progress was reset meanwhile, there is nothing to rate any more.
+        if (!String(e.message).includes(" → 404 ")) { reviewsUnsaved = true; return; }
+      }
+      setPendingReviews(pendingReviews().filter((x) => x.id !== r.id));
+    }
+    reviewsUnsaved = false;
+  }
+
+  // Shows the not yet saved ratings in the plan as done.
+  function withPending(plan) {
+    const rated = pendingReviews();
+    const strength = { easy: "strong", errors: "medium", forgot: "weak" };
+    const items = plan.fresh.concat(plan.old);
+    items.forEach((i) => {
+      const r = rated.find((x) => x.page === i.page);
+      if (r) Object.assign(i, { done: true, strength: strength[r.rating] });
+    });
+    plan.review_done = items.every((i) => i.done);
+    return plan;
+  }
+
+  function drawDaily() {
+    const box = document.getElementById("daily");
+    if (!box) return; // the person has already opened another screen
+    box.innerHTML = dailyCards();
+    bindHome();
+  }
+
   async function loadToday() {
     todayVersion += 1;
-    try { today = await api("GET", "/api/today"); } catch (e) { today = null; }
+    try { today = withPending(await api("GET", "/api/today")); } catch (e) { today = null; }
   }
 
   // Loads a fresh daily plan and redraws only its cards, so settings being edited on the home screen stay.
@@ -1207,14 +1273,13 @@
   async function refreshToday() {
     const version = ++todayVersion;
     try { await lastSave; } catch (e) { /* saveStep reports it */ }
+    await sendReviews();
+    if (reviewsUnsaved) drawDaily();
     let fresh;
     try { fresh = await api("GET", "/api/today"); } catch (e) { return; }
     if (version !== todayVersion) return;
-    today = fresh;
-    const box = document.getElementById("daily");
-    if (!box) return; // the person has already opened another screen
-    box.innerHTML = dailyCards();
-    bindHome();
+    today = withPending(fresh);
+    drawDaily();
   }
 
   async function openReview(page, kind) {
@@ -1231,7 +1296,7 @@
     }
   }
 
-  function renderReview(note) {
+  function renderReview() {
     const n = profile.repeats || 5;
     const lines = Q.pageLines(review.verses)
       .map((l) => `<div class="${lineClass(l)}">${l.items.map((w) => `<span class="w ${w.end ? "end" : ""}">${esc(w.text)}</span>`).join(" ")}</div>`)
@@ -1249,20 +1314,19 @@
       ${review.peek ? `<div class="mushaf" dir="rtl" lang="ar">${lines}</div>` : `<div class="hidden-text">…</div>`}
       <button id="rv_peek" class="secondary">${esc(review.peek ? t("hideText") : t("showText"))}</button>
       <div class="actions sticky">${actions}</div>
-      <p class="muted center" id="status">${note ? esc(note) : ""}</p>`;
+      <p class="muted center" id="status"></p>`;
     fitMushaf();
     const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
     on("rv_peek", () => { review.peek = !review.peek; renderReview(); });
     on("rv_count", () => { review.count += 1; tg.HapticFeedback && tg.HapticFeedback.impactOccurred("light"); renderReview(); });
-    const rate = (rating) => async () => {
-      try {
-        await api("POST", "/api/review/" + review.page, { rating, repeats: review.count });
-        await loadToday();
-        homeNote = "";
-        tg.BackButton && tg.BackButton.hide();
-        view.name = "home";
-        renderHome();
-      } catch (e) { renderReview(t("saveError")); }
+    // Home opens at once; the rating is saved behind it (the free server can be slow).
+    const rate = (rating) => () => {
+      const { page, count } = review;
+      setPendingReviews(pendingReviews().filter((r) => r.page !== page)
+        .concat({ id: Date.now() + ":" + page, page, rating, repeats: count, day: new Date().toDateString() }));
+      if (today) withPending(today);
+      homeNote = "";
+      goHome();
     };
     on("rate_easy", rate("easy"));
     on("rate_errors", rate("errors"));
@@ -1306,7 +1370,10 @@
       const [p] = await Promise.all([api("GET", "/api/progress"), loadToday()]);
       progress = p;
       if (!profile.start_page) renderOnboarding();
-      else renderHome();
+      else {
+        renderHome();
+        if (pendingReviews().length) refreshToday(); // ratings left from the last visit
+      }
     } catch (e) {
       root.innerHTML = `<p class="muted">${esc(t("error"))}</p>
         <p class="muted small">${esc(String(e.message || e))}</p>
