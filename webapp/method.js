@@ -60,8 +60,11 @@
   // Halves are used when the text is long enough to need them (7 lines or more; a full page has 15).
   const SPLIT_FROM_LINES = 7; // person, 2026-12-08: under 7 lines no halves, 7+ lines two halves
 
+  // Reading is repeated twice as often as listening: 10 and 5 by default (person, 2026-12-23).
+  const readTimes = (count) => count * 2;
+
   function familiarize(steps, scope, keys, count, extra) {
-    steps.push({ kind: "read", scope, keys, count, ...extra });
+    steps.push({ kind: "read", scope, keys, count: readTimes(count), ...extra });
     steps.push({ kind: "listen", scope, keys, count, ...extra });
   }
 
@@ -71,7 +74,7 @@
     for (const u of units(verses)) {
       const index = state.index++;
       const unit = { key: u.key, part: u.part, parts: u.parts, text: Q.partText(u.words) };
-      steps.push({ kind: "read", scope: "unit", unit, index, keys: [u.key], count });
+      steps.push({ kind: "read", scope: "unit", unit, index, keys: [u.key], count: readTimes(count) });
       if (u.parts > 1) {
         steps.push({ kind: "recite", scope: "unit", unit, index, keys: [u.key], count: 1 });
         if (u.part === u.parts) {
@@ -93,7 +96,7 @@
           text: upTo.filter((x) => !Q.isBasmala(x.key)).map((x) => Q.partText(x.words)).join(" "),
           from: upTo[0], to: u,
         };
-        steps.push({ kind: "read", ...chain, count });
+        steps.push({ kind: "read", ...chain, count: readTimes(count) });
         steps.push({ kind: "listen", ...chain, count });
         steps.push({ kind: "recite", ...chain, count: 1 });
       }
@@ -103,7 +106,7 @@
   // One page of text (a mushaf page, or a surah's part on one page): familiarize, halves, join.
   function pagePlan(steps, verses, count, state, scope, extra) {
     const keys = verses.map((v) => v.key);
-    // Every page and every surah, even a very short one, starts with reading it whole ×N and listening ×N.
+    // Every page and every surah, even a very short one, starts with reading it whole ×2N and listening ×N.
     familiarize(steps, scope, keys, count, extra);
     const hs = lineCount(verses) >= SPLIT_FROM_LINES ? halves(verses) : [verses];
     if (hs.length > 1) {
@@ -133,6 +136,7 @@
   // opts.bySurah: the verses are a whole short surah (78–114). The surah is the unit, never the mushaf page
   // (those pages mix the end of one surah and the start of the next): the surah is planned like a page,
   // and a surah of about 8 lines or more is split into two halves of its own.
+  // count: how many times to listen; reading is readTimes(count), reciting from memory is once.
   function buildSteps(verses, count = 5, opts = {}) {
     const steps = [];
     const state = { index: 0 };
