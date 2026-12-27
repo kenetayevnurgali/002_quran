@@ -5,7 +5,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
 
-RECITERS = ("ayyub", "dosari", "husary", "sudais", "muaiqly")
+RECITERS = ("ayyub", "dosari", "husary", "sudais", "muaiqly", "abkar")
 LANGUAGES = ("ru", "kk")
 
 

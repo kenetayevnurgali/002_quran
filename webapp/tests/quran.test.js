@@ -118,3 +118,18 @@ test("Maher's slow recording: every ayah in scope has its own piece, in order, w
     }
   }
 });
+
+test("Idris Abkar: every ayah in scope has its own piece, in order; one clear basmala for all surahs", () => {
+  assert.match(Q.audioClip("2:255", "abkar").url, /\/idrees-abkar\/r1\/002\.mp3$/);
+  assert.strictEqual(Q.audioClip("2:287", "abkar"), null);
+  assert.strictEqual(Q.audioClip("3:0", "abkar"), null);
+  for (const [s, { ayahs }] of Object.entries(Q.SURAHS)) {
+    assert.deepStrictEqual(Q.audioClip(`${s}:0`, "abkar"), Q.audioClip("79:0", "abkar"));
+    let end = 0;
+    for (let a = 1; a <= ayahs; a++) {
+      const c = Q.audioClip(`${s}:${a}`, "abkar");
+      assert.ok(c && Number.isInteger(c.from) && c.from >= end && c.to - c.from > 12000, `${s}:${a}`);
+      end = c.to;
+    }
+  }
+});
