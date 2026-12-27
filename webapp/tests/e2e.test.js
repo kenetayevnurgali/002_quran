@@ -75,7 +75,7 @@ const played = [];
 win.Audio = class { play() { played.push(this.src); setTimeout(() => this.onended && this.onended(), 0); return Promise.resolve(); } pause() {} };
 win.Telegram = { WebApp: { initData: "x", initDataUnsafe: { user: { language_code: "ru" } }, ready() {}, expand() {},
   BackButton: { show() {}, hide() {}, onClick() {} }, HapticFeedback: { impactOccurred() {}, notificationOccurred() {} } } };
-for (const f of ["i18n.js", "maher-slow.js", "quran.js", "method.js", "app.js"]) win.eval(src(f));
+for (const f of ["i18n.js", "maher-slow.js", "abkar.js", "quran.js", "method.js", "app.js"]) win.eval(src(f));
 
 const tick = () => new Promise((r) => setTimeout(r, 5));
 const $ = (id) => win.document.getElementById(id);
@@ -480,6 +480,10 @@ test("slow recording: pausing while it loads keeps the place; if its site is dow
   for (let k = 0; k < 30 && !$("next"); k++) await tick();
   assert.ok($("next"));
   audioSiteDown = false;
+  const abkar = win.document.querySelector('[data-reciter="abkar"]');
+  assert.match(abkar.textContent, /Идрис Абкар/);
+  abkar.click(); await tick();
+  assert.strictEqual(server.profile.reciter, "abkar");
   win.document.querySelector('[data-reciter="ayyub"]').click(); await tick();
   assert.strictEqual(server.profile.reciter, "ayyub");
   assert.ok($("next"), "switching after listening does not undo the step");

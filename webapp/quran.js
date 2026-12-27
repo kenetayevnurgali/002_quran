@@ -25,10 +25,13 @@
   const isSurahUnit = (id) => id > SURAH_UNIT;
   const surahOfUnit = (id) => id - SURAH_UNIT;
   const SLOW = typeof require === "function" ? require("./maher-slow.js") : root.MaherSlow;
+  const ABKAR = typeof require === "function" ? require("./abkar.js") : root.AbkarClips;
   // clips: ayahs are cut out of whole-surah files (audioClip); folder: a ready file per ayah (audioUrl), also the fallback.
   const RECITERS = {
     ayyub: { folder: "Muhammad_Ayyoub_128kbps", name: { ru: "Мухаммад Аюб", kk: "Мұхаммад Аюб" } },
     muaiqly: { folder: "MaherAlMuaiqly128kbps", clips: SLOW, name: { ru: "Махир аль-Муайкли", kk: "Маһир әл-Муайқли" } },
+    // He has no file-per-ayah set: if the clips' site is down, the lesson goes on in Muhammad Ayyub's voice.
+    abkar: { folder: "Muhammad_Ayyoub_128kbps", clips: ABKAR, name: { ru: "Идрис Абкар", kk: "Ыдырыс Абкар" } },
   };
   const API = "https://api.quran.com/api/v4";
   const AUDIO = "https://everyayah.com/data";
@@ -47,10 +50,12 @@
   }
 
   // The piece of a whole-surah file that holds one ayah: { url, from, to } (bytes, inclusive), or null when the
-  // reciter has a file per ayah. The basmala ("S:0") is the one recited at the start of that surah.
+  // reciter has a file per ayah. The basmala ("S:0") is the one recited at the start of that surah,
+  // or of the surah named in clips.basmala.
   function audioClip(verseKey, reciter) {
     const c = RECITERS[reciter] && RECITERS[reciter].clips;
-    const [s, a] = verseKey.split(":").map(Number);
+    let [s, a] = verseKey.split(":").map(Number);
+    if (a === 0 && c && c.basmala && c.surahs[s]) s = c.basmala;
     const cut = c && c.surahs[s];
     if (!cut || cut[2 + 2 * a] === undefined) return null;
     const at = (ms) => cut[0] + ms * c.bytesPerMs;

@@ -81,6 +81,7 @@ async def test_update_settings_persist(ctx):
 async def test_update_rejects_bad_values(ctx):
     client, _ = ctx
     assert (await client.patch("/api/me", headers=auth(), json={"reciter": "nobody"})).status_code == 422
+    assert (await client.patch("/api/me", headers=auth(), json={"reciter": "abkar"})).json()["reciter"] == "abkar"
     assert (await client.patch("/api/me", headers=auth(), json={"start_page": 700})).status_code == 422
 
 
