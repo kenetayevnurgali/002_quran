@@ -17,10 +17,11 @@ test("the sister's order: page, then each half (ayahs, chain, recite the half), 
   const steps = M.buildSteps(page, 5);
   const k = steps.map((s) => `${s.kind}:${s.scope}`);
   assert.deepStrictEqual(k.slice(0, 4), ["read:page", "listen:page", "read:half", "listen:half"]);
-  // ayah 1: read 10 → listen 5 → recite once
+  // ayah 1: read 10 → listen 5 → recite 5
   assert.deepStrictEqual(k.slice(4, 7), ["read:unit", "listen:unit", "recite:unit"]);
   assert.deepStrictEqual(steps[5].keys, ["2:1"], "listen plays only this ayah");
-  assert.strictEqual(steps[6].count, 1, "recite once");
+  assert.strictEqual(steps[6].count, 5, "a single ayah is recited 5 times");
+  assert.strictEqual(steps[12].count, 1, "a chain is recited once");
   // ayah 2, then the chain 1+2 the same way
   assert.deepStrictEqual(k.slice(7, 13), ["read:unit", "listen:unit", "recite:unit", "read:chain", "listen:chain", "recite:chain"]);
   assert.deepStrictEqual(steps[11].keys, ["2:1", "2:2"]);
@@ -33,14 +34,14 @@ test("the sister's order: page, then each half (ayahs, chain, recite the half), 
   assert.strictEqual(M.firstStepOf(steps, "2:4"), 22);
 });
 
-test("every reading step is ×10, listening ×5, reciting from memory once (also parts of a long ayah)", () => {
+test("every reading step is ×10, listening ×5; reciting ×5 for a single ayah (also parts of a long one), once for the rest", () => {
   const long = { key: "2:5", words: [
     w("a", 1), w("b ۚ", 2), w("c", 3), w("d ۖ", 4), w("e", 5), w("f", 5), w("g", 6), w("٥", 6, true)] };
   const steps = [...M.buildSteps(page), ...M.buildSteps([long]), ...M.buildSteps(page, 5, { bySurah: true })];
-  const times = { read: 10, listen: 5, recite: 1 };
+  const times = (s) => ({ read: 10, listen: 5, recite: s.scope === "unit" ? 5 : 1 })[s.kind];
   for (const scope of ["page", "half", "unit", "chain", "surah"]) assert.ok(steps.some((s) => s.kind === "read" && s.scope === scope), scope);
   assert.ok(steps.some((s) => s.kind === "read" && s.unit && s.unit.part), "a part of a long ayah");
-  for (const s of steps) assert.strictEqual(s.count, times[s.kind], `${s.kind}:${s.scope}`);
+  for (const s of steps) assert.strictEqual(s.count, times(s), `${s.kind}:${s.scope}`);
 });
 
 test("repeat count is configurable; reading is twice the listening", () => {
