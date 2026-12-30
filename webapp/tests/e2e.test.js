@@ -118,9 +118,9 @@ test("onboarding, full lesson with a mistake, page saved as learned", async () =
   assert.strictEqual(steps[4], "Прочитайте аят 2:49 вслух 4 раз.");
   assert.match(steps[5], /Послушайте аят 2:49/);
   assert.match(steps[6], /Расскажите аят 2:49 наизусть, не глядя, 2 раз/);
-  assert.match(steps[7], /Расскажите 1-ю половину страницы наизусть/);
+  assert.match(steps[7], /Расскажите 1-ю половину страницы наизусть, не глядя, 2 раз/);
   assert.strictEqual(steps.length, 20); // 17 steps + read, listen and recite of 2:50 again after the mistake
-  assert.match(steps[steps.length - 1], /Расскажите всю страницу наизусть/);
+  assert.match(steps[steps.length - 1], /Расскажите всю страницу наизусть, не глядя, 2 раз/);
   // listening to the page plays both ayahs; listening to 2:49 alone plays only it
   const u49 = "https://everyayah.com/data/Muhammad_Ayyoub_128kbps/002049.mp3";
   assert.deepStrictEqual(played.slice(0, 4), [u49, u49.replace("049", "050"), u49, u49.replace("049", "050")]);
