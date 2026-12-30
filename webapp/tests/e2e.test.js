@@ -117,7 +117,7 @@ test("onboarding, full lesson with a mistake, page saved as learned", async () =
   assert.match(steps[2], /1-ю половину/);
   assert.strictEqual(steps[4], "Прочитайте аят 2:49 вслух 4 раз.");
   assert.match(steps[5], /Послушайте аят 2:49/);
-  assert.match(steps[6], /Расскажите аят 2:49 наизусть/);
+  assert.match(steps[6], /Расскажите аят 2:49 наизусть, не глядя, 2 раз/);
   assert.match(steps[7], /Расскажите 1-ю половину страницы наизусть/);
   assert.strictEqual(steps.length, 20); // 17 steps + read, listen and recite of 2:50 again after the mistake
   assert.match(steps[steps.length - 1], /Расскажите всю страницу наизусть/);
@@ -271,7 +271,7 @@ test("short surahs: list in either order, learn an-Nas as one unit, continue fro
   assert.match($("surah_continue").textContent, /Продолжить: Сура 114 ан-Нас/);
 });
 
-test("hint in a from-memory step shows the text for 2 seconds only", async () => {
+test("hint in a from-memory step shows the text for 4 seconds only", async () => {
   await click("surah_continue");
   win.document.querySelector('.ayahbtn[data-key="2:49"]').click(); await tick();
   while ($("count")) await click("count");
@@ -280,13 +280,13 @@ test("hint in a from-memory step shows the text for 2 seconds only", async () =>
   await click("next");
   assert.match(win.document.querySelector(".instruction").textContent, /наизусть/);
   assert.ok(win.document.querySelector(".hidden-text"));
-  assert.match($("peek").textContent, /Подсказка на 2 секунды/);
+  assert.match($("peek").textContent, /Подсказка на 4 секунды/);
   await click("peek");
   assert.ok(!win.document.querySelector(".hidden-text") && win.document.querySelector(".arabic"));
-  await new Promise((r) => setTimeout(r, 2100));
+  await new Promise((r) => setTimeout(r, 4100));
   assert.ok(win.document.querySelector(".hidden-text"), "text hidden again");
   assert.match($("peek").textContent, /осталось 2/);
-  for (let k = 0; k < 2; k++) { await click("peek"); await new Promise((r) => setTimeout(r, 2050)); }
+  for (let k = 0; k < 2; k++) { await click("peek"); await new Promise((r) => setTimeout(r, 4050)); }
   assert.ok($("peek").disabled, "only 3 hints per ayah");
   await click("count");
   assert.ok($("peek").disabled, "the next repetition shares the same 3 hints");
@@ -420,7 +420,7 @@ test("a learned page opens with the full lesson again (counter at 0) and stays l
   assert.match($("count").textContent, /Прочитал \(0\/4\)/);
 });
 
-test("reciting the whole page: a hint stays for 4 seconds (2 in the other steps)", async () => {
+test("reciting the whole page: a hint stays for 4 seconds, as in every step", async () => {
   win.document.querySelector("[data-back]") && win.document.querySelector("[data-back]").click(); await tick(); await tick();
   // Page 13 is at its last step (a step past the end opens the last one): recite the whole page.
   server.progress.push({ page: 13, status: "learning", step: 999, known_before: false });

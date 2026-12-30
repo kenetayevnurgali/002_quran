@@ -932,7 +932,7 @@
         : `<button id="next">${esc(t("next"))}</button>`;
       if (step.kind === "recite") {
         actions += `<button id="miss" class="secondary">${esc(t("mistake"))}</button>
-          <button id="peek" class="secondary" ${lesson.peek || (lesson.hints || 0) >= hintBudget(step) ? "disabled" : ""}>${esc(t("hintFor", { s: hintSeconds(step), k: hintBudget(step) - (lesson.hints || 0) }))}</button>`;
+          <button id="peek" class="secondary" ${lesson.peek || (lesson.hints || 0) >= hintBudget(step) ? "disabled" : ""}>${esc(t("hintFor", { s: HINT_SECONDS, k: hintBudget(step) - (lesson.hints || 0) }))}</button>`;
       }
     } else if (step.kind === "listen") {
       const playing = playback && playback.lesson;
@@ -969,7 +969,7 @@
     if (step.kind === "listen" && !lesson.listened) loadClip(step.keys[0]); // ready before "Слушать" is pressed
     on("count", () => { lesson.count += 1; tg.HapticFeedback && tg.HapticFeedback.impactOccurred("light"); renderLesson(); });
     on("next", () => advance());
-    // A hint, not reading: the text shows for a few seconds (hintSeconds), then hides again (can be pressed again).
+    // A hint, not reading: the text shows for a few seconds (HINT_SECONDS), then hides again (can be pressed again).
     on("peek", () => {
       if ((lesson.hints || 0) >= hintBudget(step)) return;
       const at = lesson.index;
@@ -979,7 +979,7 @@
       clearTimeout(lesson.peekTimer);
       lesson.peekTimer = setTimeout(() => {
         if (lesson && lesson.index === at && lesson.peek) { lesson.peek = false; renderLesson(); }
-      }, hintSeconds(step) * 1000);
+      }, HINT_SECONDS * 1000);
     });
     on("miss", () => {
       // Back to reading the same text again (this ayah, or this chain).
@@ -1039,11 +1039,8 @@
     return 3 * Math.max(1, step.keys.length);
   }
 
-  // How long a hint stays: 4 s when the whole mushaf page is recited (in a big font the person has to
-  // scroll down to the forgotten ayah), 2 s in all other steps (person, 2026-12-23).
-  function hintSeconds(step) {
-    return step.scope === "page" ? 4 : 2;
-  }
+  // How long a hint stays, in every from-memory step (person, 2026-12-30; before: 2 s, 4 s for a whole page).
+  const HINT_SECONDS = 4;
 
   function goTo(index) {
     stopAudio();
