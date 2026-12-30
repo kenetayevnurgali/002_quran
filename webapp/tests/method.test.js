@@ -21,7 +21,7 @@ test("the sister's order: page, then each half (ayahs, chain, recite the half), 
   assert.deepStrictEqual(k.slice(4, 7), ["read:unit", "listen:unit", "recite:unit"]);
   assert.deepStrictEqual(steps[5].keys, ["2:1"], "listen plays only this ayah");
   assert.strictEqual(steps[6].count, 5, "a single ayah is recited 5 times");
-  assert.strictEqual(steps[12].count, 1, "a chain is recited once");
+  assert.strictEqual(steps[12].count, 5, "a chain is recited 5 times");
   // ayah 2, then the chain 1+2 the same way
   assert.deepStrictEqual(k.slice(7, 13), ["read:unit", "listen:unit", "recite:unit", "read:chain", "listen:chain", "recite:chain"]);
   assert.deepStrictEqual(steps[11].keys, ["2:1", "2:2"]);
@@ -34,11 +34,12 @@ test("the sister's order: page, then each half (ayahs, chain, recite the half), 
   assert.strictEqual(M.firstStepOf(steps, "2:4"), 22);
 });
 
-test("every reading step is ×10, listening ×5; reciting ×5 for a single ayah (also parts of a long one), once for the rest", () => {
+test("every reading step is ×10, listening ×5, reciting ×5 (ayah, part of a long one, chain, half, page, surah)", () => {
   const long = { key: "2:5", words: [
     w("a", 1), w("b ۚ", 2), w("c", 3), w("d ۖ", 4), w("e", 5), w("f", 5), w("g", 6), w("٥", 6, true)] };
   const steps = [...M.buildSteps(page), ...M.buildSteps([long]), ...M.buildSteps(page, 5, { bySurah: true })];
-  const times = (s) => ({ read: 10, listen: 5, recite: s.scope === "unit" ? 5 : 1 })[s.kind];
+  const times = (s) => ({ read: 10, listen: 5, recite: 5 })[s.kind];
+  for (const scope of ["page", "half", "unit", "chain", "surah"]) assert.ok(steps.some((s) => s.kind === "recite" && s.scope === scope), "recite " + scope);
   for (const scope of ["page", "half", "unit", "chain", "surah"]) assert.ok(steps.some((s) => s.kind === "read" && s.scope === scope), scope);
   assert.ok(steps.some((s) => s.kind === "read" && s.unit && s.unit.part), "a part of a long ayah");
   for (const s of steps) assert.strictEqual(s.count, times(s), `${s.kind}:${s.scope}`);

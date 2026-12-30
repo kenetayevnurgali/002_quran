@@ -35,13 +35,13 @@
   // Step kinds:
   //  read   – read the shown text aloud `count` times, looking at it
   //  listen – listen to the reciter `count` times (whole ayahs, in order)
-  //  recite – say it from memory (a single ayah ×N, everything longer once; text hidden, short hints allowed; "mistake" goes back to reading)
+  //  recite – say it from memory `count` times (text hidden, short hints allowed; "mistake" goes back to reading)
   //
   // Order (the sister's method, agreed with the person on 2026-12-08), for one mushaf page:
   //  1. whole page: read ×N, listen ×N
   //  2. each half: read ×N, listen ×N; then ayah by ayah: read ×N → listen ×N → recite ×N,
-  //     then the chain from the half's first ayah: read ×N, listen ×N, recite once; at the end recite the whole half once
-  //  3. whole page: read ×N, listen ×N, recite once
+  //     then the chain from the half's first ayah: read ×N, listen ×N, recite ×N; at the end recite the whole half ×N
+  //  3. whole page: read ×N, listen ×N, recite ×N
   // A long ayah's parts: read ×N → recite ×N each; the whole ayah is listened to ×N after its last part.
 
   // How many mushaf lines the text spans (summed over pages).
@@ -98,7 +98,7 @@
         };
         steps.push({ kind: "read", ...chain, count: readTimes(count) });
         steps.push({ kind: "listen", ...chain, count });
-        steps.push({ kind: "recite", ...chain, count: 1 });
+        steps.push({ kind: "recite", ...chain, count });
       }
     }
   }
@@ -114,7 +114,7 @@
         const hk = half.map((v) => v.key);
         familiarize(steps, "half", hk, count, { half: h + 1 });
         learnAyahs(steps, half, count, state);
-        steps.push({ kind: "recite", scope: "half", half: h + 1, keys: hk, count: 1 });
+        steps.push({ kind: "recite", scope: "half", half: h + 1, keys: hk, count });
       });
     } else {
       learnAyahs(steps, verses, count, state);
@@ -136,15 +136,15 @@
   // opts.bySurah: the verses are a whole short surah (78–114). The surah is the unit, never the mushaf page
   // (those pages mix the end of one surah and the start of the next): the surah is planned like a page,
   // and a surah of about 8 lines or more is split into two halves of its own.
-  // count: how many times to listen; reading is readTimes(count). A single ayah (or a part of a long one)
-  // is also recited from memory `count` times (person, 2026-12-30); chains, halves and the whole page once.
+  // count: how many times to listen; reading is readTimes(count). Every from-memory step
+  // (ayah, part of a long ayah, chain, half, whole page or surah) is also recited `count` times (person, 2026-12-30).
   function buildSteps(verses, count = 5, opts = {}) {
     const steps = [];
     const state = { index: 0 };
     const scope = opts.bySurah ? "surah" : "page";
     const keys = pagePlan(steps, verses, count, state, scope, {});
     familiarize(steps, scope, keys, count, {});
-    steps.push({ kind: "recite", scope, keys, count: 1 });
+    steps.push({ kind: "recite", scope, keys, count });
     return steps;
   }
 
